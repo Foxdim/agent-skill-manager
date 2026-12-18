@@ -11,37 +11,10 @@
       "license": "MIT",
       "category": "frontend",
       "summary": "Design guide for building quality, responsive and accessible interfaces with HTML, CSS and JS.",
-      "summaryTr": "HTML, CSS ve JS ile kaliteli, responsive ve erişilebilir arayüzler tasarlamak, kontrol etmek ve düzeltmek için tasarım rehberi.",
-      "description": "Practical UI/UX guidance and frontend standards for AI coding agents: modern layouts, design systems, responsive and accessible implementation, anti-generic design decisions, and design review of existing interfaces. Works with plain HTML/CSS/JS, Bootstrap 5, Tailwind CSS v3/v4, Vue, React, Laravel Blade/Livewire and WordPress frontends.",
-      "whenToUse": [
-        "Designing or redesigning web pages, landing pages, dashboards and admin panels",
-        "Improving UI/UX, responsiveness, accessibility or visual consistency of an existing frontend",
-        "Reviewing a page for layout, spacing, typography, color system and accessibility issues",
-        "Any task where a coding agent must produce polished, production-ready frontend interfaces"
-      ],
-      "keywords": [
-        "html",
-        "css",
-        "javascript",
-        "ui",
-        "ux",
-        "design",
-        "frontend",
-        "responsive",
-        "accessibility",
-        "tailwind",
-        "bootstrap",
-        "vue",
-        "react",
-        "laravel",
-        "wordpress",
-        "landing page",
-        "dashboard",
-        "admin panel"
-      ],
+      "keywords": ["html", "css", "ui", "ux", "frontend", "responsive", "accessibility"],
       "install": {
         "verify": "SKILL.md",
-        "defaultAgent": "kilo"
+        "targets": ["kilo", "openclaw", "claude", "hermes"]
       }
     }
   ]

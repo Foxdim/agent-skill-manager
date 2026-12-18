@@ -20,9 +20,17 @@ AGENT_TARGETS = {
         "global": Path.home() / ".agents" / "skills",
         "project": Path.cwd() / ".agents" / "skills",
     },
+    "openclaw": {
+        "global": Path.home() / ".openclaw" / "skills",
+        "project": Path.cwd() / ".agents" / "skills",
+    },
     "claude": {
         "global": Path.home() / ".claude" / "skills",
         "project": Path.cwd() / ".claude" / "skills",
+    },
+    "hermes": {
+        "global": Path.home() / ".hermes" / "skills",
+        "project": Path.cwd() / ".hermes" / "skills",
     },
 }
 
@@ -57,15 +65,20 @@ def find_skill(catalog, name):
     fail(f"skill not found: {name}\navailable skills: {known}")
 
 
-def resolve_root(args):
+def resolve_root(args, default_agent=None):
     if getattr(args, "path", None):
         return Path(args.path).expanduser().resolve()
-    agent = getattr(args, "agent", None) or "kilo"
+    agent = getattr(args, "agent", None) or default_agent or "kilo"
     if agent not in AGENT_TARGETS:
         known = ", ".join(AGENT_TARGETS)
         fail(f"unknown agent '{agent}' (known agents: {known})")
     scope = getattr(args, "scope", "global")
     return AGENT_TARGETS[agent][scope]
+
+
+def skill_targets(skill):
+    targets = skill.get("install", {}).get("targets")
+    return targets if isinstance(targets, list) and targets else []
 
 
 def manifest_file(root):
@@ -124,11 +137,8 @@ def skill_matches(skill, query):
             skill.get("name", ""),
             skill.get("title", ""),
             skill.get("summary", ""),
-            skill.get("summaryTr", ""),
-            skill.get("description", ""),
             skill.get("category", ""),
             " ".join(skill.get("keywords", [])),
-            " ".join(skill.get("whenToUse", [])),
         ]
     ).lower()
     return query.lower() in haystack
@@ -169,7 +179,15 @@ def cmd_install(args):
     if not git_available():
         fail("git is required but was not found in PATH")
     skill = find_skill(load_catalog(), args.name)
-    root = resolve_root(args)
+    targets = skill_targets(skill)
+    agent = args.agent or (targets[0] if targets else "kilo")
+    if not args.path and targets and agent not in targets:
+        supported = ", ".join(targets)
+        fail(
+            f"skill '{skill['name']}' does not declare agent '{agent}'\n"
+            f"supported targets: {supported} (or use --path to override)"
+        )
+    root = resolve_root(args, default_agent=agent)
     target = root / skill["name"]
     manifest = load_manifest(root)
     branch = skill.get("branch", "main")
@@ -342,7 +360,7 @@ def build_parser():
             "--agent",
             choices=sorted(AGENT_TARGETS),
             default=None,
-            help="target agent (default: kilo)",
+            help="target agent (install default: first target declared by the skill)",
         )
         p.add_argument(
             "--scope",

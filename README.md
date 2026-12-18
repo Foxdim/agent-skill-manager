@@ -54,7 +54,20 @@ python scripts/foxdim_skills.py remove astra-html-design
 | `installed` | List skills present in a target directory |
 | `check` | Validate the catalog and print all target directories |
 
-Install flags: `--agent kilo|claude`, `--scope global|project`, `--path <dir>`.
+Install flags: `--agent kilo|openclaw|claude|hermes`, `--scope global|project`, `--path <dir>`.
+
+Target directories:
+
+| Agent | Global | Project |
+| --- | --- | --- |
+| kilo | `~/.agents/skills/` | `.agents/skills/` |
+| openclaw | `~/.openclaw/skills/` | `.agents/skills/` |
+| claude | `~/.claude/skills/` | `.claude/skills/` |
+| hermes | `~/.hermes/skills/` | `.hermes/skills/` |
+
+Each skill declares its supported agents in `install.targets`; `install` without `--agent`
+uses the first declared target, and requesting an undeclared agent is rejected
+(`--path` bypasses the check).
 
 Installs are tracked in a `.foxdim-skills.json` manifest inside the target skills directory, so `update` and `installed` know what the manager placed there. Manually cloned skills are also detected by `installed` (marked as `manual`).
 
@@ -67,18 +80,15 @@ Each entry in `catalog/skills.json` (see `catalog/_template.json`):
 | `name` | yes | Unique skill id, also the install directory name |
 | `repo` | yes | Git URL of the skill repository |
 | `summary` | yes | One-line English description (what the agent matches on) |
-| `summaryTr` | recommended | Turkish one-line description |
-| `description` | recommended | Longer description of capabilities and coverage |
-| `whenToUse` | recommended | Concrete task scenarios — the main signal for agent decisions |
-| `keywords` | recommended | Search keywords |
+| `keywords` | recommended | Search keywords — the main signal for agent decisions together with the summary |
 | `branch`, `version`, `license`, `category`, `title` | no | Metadata |
 | `install.verify` | no | File that must exist after install (e.g. `SKILL.md`) |
-| `install.defaultAgent` | no | Preferred agent target |
+| `install.targets` | recommended | Agents this skill supports (`kilo`, `openclaw`, `claude`, `hermes`); first entry is the install default |
 
 ## Adding a skill
 
 1. Publish the skill as a GitHub repo with `SKILL.md` at the root.
-2. Add an entry to `catalog/skills.json` following the template. Write `summary`/`whenToUse` carefully — agents use them to decide whether to install.
+2. Add an entry to `catalog/skills.json` following the template. Write `summary`/`keywords` carefully — agents use them to decide whether to install — and list supported agents in `install.targets`.
 3. Verify: `python scripts/foxdim_skills.py info <name>`, then test-install with `--path` to a temp dir.
 4. Commit and push.
 

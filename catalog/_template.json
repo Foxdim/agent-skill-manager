@@ -7,15 +7,9 @@
   "license": "MIT",
   "category": "category-here",
   "summary": "One-line English description of what this skill does and when an agent should use it.",
-  "summaryTr": "Bu skill'in ne yaptigini ve agent'in ne zaman kullanmasi gerektigini tek cumleyle Turkce yaz.",
-  "description": "Longer description: capabilities, covered technologies, what the agent gets after installing.",
-  "whenToUse": [
-    "Concrete task scenario where this skill helps",
-    "Another scenario"
-  ],
   "keywords": ["keyword1", "keyword2"],
   "install": {
     "verify": "SKILL.md",
-    "defaultAgent": "kilo"
+    "targets": ["kilo", "openclaw", "claude", "hermes"]
   }
 }
