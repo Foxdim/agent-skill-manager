@@ -16,6 +16,22 @@
         "verify": "SKILL.md",
         "targets": ["kilo", "openclaw", "claude", "hermes"]
       }
+    },
+    {
+      "name": "agent-workflow",
+      "title": "Agent Workflow",
+      "builtin": true,
+      "repo": "https://github.com/Foxdim/agent-workflow.git",
+      "branch": "main",
+      "version": "1.2.0",
+      "license": "MIT",
+      "category": "workflow",
+      "summary": "Built-in WORKING PROTOCOL tier for AGENTS.md: project memory (.agent-docs/), automatic skill selection, implementation discipline, safety constraints and verification.",
+      "keywords": ["workflow", "protocol", "discipline", "safety", "verification", "project memory", "agent", "engineering", "agents.md"],
+      "install": {
+        "verify": "SKILL.md",
+        "targets": ["kilo", "openclaw", "claude", "hermes"]
+      }
     }
   ]
 }

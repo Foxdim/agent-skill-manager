@@ -1,0 +1,29 @@
+{
+  "bins": [
+    { "name": "node", "check": ["node", "--version"], "min": "18" },
+    { "name": "git", "check": ["git", "--version"], "min": "2.30" }
+  ],
+  "python": {
+    "venv": true,
+    "packages": ["playwright>=1.45"]
+  },
+  "npm": {
+    "packages": []
+  },
+  "postInstall": [
+    {
+      "id": "playwright-browsers",
+      "description": "Download Chromium for Playwright",
+      "run": ["{python}", "-m", "playwright", "install", "chromium"],
+      "check": ["{python}", "-c", "from playwright.sync_api import sync_playwright"],
+      "os": ["windows", "darwin", "linux"]
+    },
+    {
+      "id": "playwright-linux-deps",
+      "description": "System libraries for Chromium (Linux only, may need sudo)",
+      "run": ["{python}", "-m", "playwright", "install-deps", "chromium"],
+      "os": ["linux"],
+      "optional": true
+    }
+  ]
+}

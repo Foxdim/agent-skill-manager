@@ -8,6 +8,7 @@
   "category": "category-here",
   "summary": "One-line English description of what this skill does and when an agent should use it.",
   "keywords": ["keyword1", "keyword2"],
+  "requires": ["python>=3.10"],
   "install": {
     "verify": "SKILL.md",
     "targets": ["kilo", "openclaw", "claude", "hermes"]
