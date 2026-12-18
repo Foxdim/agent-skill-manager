@@ -1,0 +1,62 @@
+name: Propose a Catalog Skill
+description: Submit a skill repository to catalog/skills.json
+title: "[Skill]: "
+labels: ["skill-proposal"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Skill ID
+      description: Lowercase slug (used as directory name and catalog `name`).
+      placeholder: playwright-e2e-audit
+    validations:
+      required: true
+
+  - type: input
+    id: repo
+    attributes:
+      label: Git Repository URL
+      description: Public Git URL with `SKILL.md` at its root.
+      placeholder: https://github.com/org/playwright-e2e-audit.git
+    validations:
+      required: true
+
+  - type: input
+    id: commit
+    attributes:
+      label: Audited Commit SHA or Tag (recommended)
+      description: Commit SHA to pin in `catalog/skills.json` (`commit` field) for supply-chain safety.
+      placeholder: a1b2c3d4e5f6
+    validations:
+      required: false
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: One-line Summary & Keywords
+      description: Agents match tasks against `summary` and `keywords`.
+      placeholder: |
+        Summary: End-to-end browser testing and accessibility checks with Playwright.
+        Keywords: playwright, e2e, browser, testing, accessibility
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: targets
+    attributes:
+      label: Tested Agents
+      options:
+        - label: Kilo (`~/.agents/skills/`)
+        - label: Codex (`~/.codex/skills/`)
+        - label: Claude Code (`~/.claude/skills/`)
+        - label: OpenClaw (`~/.openclaw/skills/`)
+        - label: Hermes (`~/.hermes/skills/`)
+
+  - type: textarea
+    id: deps
+    attributes:
+      label: Runtime Dependencies (`skill.deps.json`)
+      description: Note if the skill requires binaries, pip/npm packages, or post-install steps.
+      placeholder: None (pure SKILL.md) / Python venv + playwright>=1.45
+    validations:
+      required: false

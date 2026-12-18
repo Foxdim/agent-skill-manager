@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# FOXDIM Skill Manager - first-time bootstrap (macOS/Linux).
+# FOXDIM Agent Skill Manager - bootstrap installer (macOS/Linux).
 #
 # Usage:
 #   ./install.sh                                  # install for Kilo (global)
 #   ./install.sh --agent claude                   # install for Claude Code
-#   ./install.sh --init --skill astra-html-design --yes
-#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/main/install.sh | bash -s -- --init --yes
+#   ./install.sh --agent codex                    # install for OpenAI Codex
+#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.0/install.sh | bash -s -- --tag v2.0.0
 set -euo pipefail
 
 AGENT="kilo"
 REPO="${FOXDIM_SKILLS_REPO:-https://github.com/Foxdim/agent-skill-manager.git}"
 BRANCH="main"
+TAG=""
 DEST=""
 SKILLS=()
 INIT=0
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
     --agent) AGENT="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --branch) BRANCH="$2"; shift 2 ;;
+    --tag) TAG="$2"; shift 2 ;;
     --dest) DEST="$2"; shift 2 ;;
     --skill) SKILLS+=("$2"); shift 2 ;;
     --init) INIT=1; shift ;;
@@ -37,6 +39,7 @@ PY="$(command -v python3 || command -v python || true)"
 if [[ -z "$DEST" ]]; then
   case "$AGENT" in
     claude) SKILLS_ROOT="$HOME/.claude/skills" ;;
+    codex) SKILLS_ROOT="$HOME/.codex/skills" ;;
     openclaw) SKILLS_ROOT="$HOME/.openclaw/skills" ;;
     hermes) SKILLS_ROOT="$HOME/.hermes/skills" ;;
     *) SKILLS_ROOT="$HOME/.agents/skills" ;;
@@ -50,18 +53,25 @@ if [[ -z "$DEST" ]]; then
 fi
 
 SCRIPT="$DEST/scripts/foxdim_skills.py"
+REF="${TAG:-$BRANCH}"
 
 if [[ -d "$DEST/.git" ]]; then
-  echo "updating existing install at $DEST"
-  git -C "$DEST" pull --ff-only
+  echo "updating existing install at $DEST ($REF)"
+  if [[ -n "$TAG" ]]; then
+    git -C "$DEST" fetch --tags origin
+    git -C "$DEST" checkout "$TAG"
+  else
+    git -C "$DEST" checkout "$BRANCH"
+    git -C "$DEST" pull --ff-only
+  fi
 else
   if [[ -e "$DEST" ]]; then
     echo "error: destination exists but is not a git checkout: $DEST" >&2
     exit 1
   fi
   mkdir -p "$(dirname "$DEST")"
-  echo "cloning $REPO -> $DEST"
-  git clone --depth 1 --branch "$BRANCH" "$REPO" "$DEST"
+  echo "cloning $REPO ($REF) -> $DEST"
+  git clone --depth 1 --branch "$REF" "$REPO" "$DEST"
 fi
 
 "$PY" "$SCRIPT" check
@@ -83,4 +93,4 @@ echo ""
 echo "done. manager installed at: $DEST"
 echo "next steps:"
 echo "  $PY \"$SCRIPT\" list"
-echo "  $PY \"$SCRIPT\" install <skill>"
+echo "  $PY \"$SCRIPT\" init"

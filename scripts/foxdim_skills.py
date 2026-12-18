@@ -29,6 +29,8 @@ LEGACY_TRIGGER_END = "<!-- foxdim-skills:end -->"
 WORKFLOW_START = "<!-- agent-workflow:start -->"
 WORKFLOW_END = "<!-- agent-workflow:end -->"
 LEGACY_WORKFLOW_MARKER = "<!-- agent-workflow -->"
+CLAUDE_BRIDGE_START = "<!-- agent-skill-manager:claude-bridge:start -->"
+CLAUDE_BRIDGE_END = "<!-- agent-skill-manager:claude-bridge:end -->"
 GITIGNORE_START = "# foxdim-skills:begin"
 GITIGNORE_END = "# foxdim-skills:end"
 
@@ -36,25 +38,36 @@ SKILL_MANAGER_STATE_REL = Path(".agents") / "skill-manager.json"
 WORKFLOW_STATE_REL = Path(".agents") / "agent-workflow.json"
 
 ALLOWED_DEP_PROGRAMS = {"python", "pip", "npm", "npx", "git"}
+COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 AGENT_TARGETS = {
     "kilo": {
         "global": Path.home() / ".agents" / "skills",
-        "project": Path.cwd() / ".agents" / "skills",
+        "project": Path(".agents") / "skills",
+    },
+    "codex": {
+        "global": Path.home() / ".codex" / "skills",
+        "project": Path(".agents") / "skills",
     },
     "openclaw": {
         "global": Path.home() / ".openclaw" / "skills",
-        "project": Path.cwd() / ".agents" / "skills",
+        "project": Path(".agents") / "skills",
     },
     "claude": {
         "global": Path.home() / ".claude" / "skills",
-        "project": Path.cwd() / ".claude" / "skills",
+        "project": Path(".claude") / "skills",
     },
     "hermes": {
         "global": Path.home() / ".hermes" / "skills",
-        "project": Path.cwd() / ".hermes" / "skills",
+        "project": Path(".hermes") / "skills",
     },
 }
+
+
+def target_dir_for(agent, scope):
+    raw = AGENT_TARGETS[agent][scope]
+    return raw if raw.is_absolute() else (Path.cwd() / raw)
 
 
 def now_iso():
@@ -141,7 +154,7 @@ def resolve_root(args, default_agent=None):
     if agent not in AGENT_TARGETS:
         known = ", ".join(AGENT_TARGETS)
         fail(f"unknown agent '{agent}' (known agents: {known})")
-    return AGENT_TARGETS[agent][scope]
+    return target_dir_for(agent, scope)
 
 
 def skill_targets(skill):
@@ -497,22 +510,78 @@ def deps_issues(target, deps):
 # ---------------------------------------------------------------------------
 
 
-def clone_skill(skill, target):
+def validate_commit_ref(commit):
+    if commit is not None and not COMMIT_RE.fullmatch(commit):
+        fail(f"invalid commit SHA '{commit}' (expected 7-40 hex characters)")
+
+
+def commit_exists_locally(target, rev):
+    res = subprocess.run(
+        ["git", "cat-file", "-e", f"{rev}^{{commit}}"],
+        cwd=str(target),
+        capture_output=True,
+    )
+    return res.returncode == 0
+
+
+def fetch_target_commit(target, branch, pinned=None):
+    run_git(["fetch", "origin", branch], cwd=str(target))
+    if not pinned:
+        return run_git(["rev-parse", "FETCH_HEAD"], cwd=str(target))
+    if not commit_exists_locally(target, pinned):
+        # Shallow clones may not contain an older pinned commit yet.
+        is_shallow = run_git(["rev-parse", "--is-shallow-repository"], cwd=str(target))
+        if is_shallow == "true":
+            run_git(["fetch", "--unshallow", "origin"], cwd=str(target))
+        else:
+            run_git(["fetch", "origin"], cwd=str(target))
+    if not commit_exists_locally(target, pinned):
+        fail(f"pinned commit '{pinned}' not found in repository history for {target}")
+    resolved = run_git(["rev-parse", f"{pinned}^{{commit}}"], cwd=str(target))
+    if not resolved.lower().startswith(pinned.lower()):
+        fail(f"resolved commit {resolved} does not match pinned prefix {pinned}")
+    return resolved
+
+
+def checkout_skill_ref(target, branch, pinned=None, target_sha=None):
+    if pinned:
+        sha = target_sha or fetch_target_commit(target, branch, pinned=pinned)
+        run_git(["checkout", "--detach", sha], cwd=str(target))
+        return sha
+    sha = target_sha or fetch_target_commit(target, branch, pinned=None)
+    run_git(["checkout", "-B", branch, sha], cwd=str(target))
+    return sha
+
+
+def clone_skill(skill, target, pinned_commit=None):
     branch = skill.get("branch", "main")
-    run_git(["clone", "--depth", "1", "--branch", branch, skill["repo"], str(target)])
+    effective_pin = pinned_commit or skill.get("commit")
+    validate_commit_ref(effective_pin)
+    if effective_pin:
+        run_git(["clone", "--branch", branch, skill["repo"], str(target)])
+        if not commit_exists_locally(target, effective_pin):
+            fail(f"pinned commit '{effective_pin}' not found in {skill['repo']}")
+        resolved = run_git(["rev-parse", f"{effective_pin}^{{commit}}"], cwd=str(target))
+        if not resolved.lower().startswith(effective_pin.lower()):
+            fail(f"resolved commit {resolved} does not match pinned prefix {effective_pin}")
+        run_git(["checkout", "--detach", resolved], cwd=str(target))
+    else:
+        run_git(["clone", "--depth", "1", "--branch", branch, skill["repo"], str(target)])
 
 
-def install_skill(skill, root, force=False, dep_mode="run", yes=False):
+def install_skill(skill, root, force=False, dep_mode="run", yes=False, pinned_commit=None):
     if not git_available():
         fail("git is required but was not found in PATH")
     target = root / skill["name"]
     branch = skill.get("branch", "main")
+    effective_pin = pinned_commit or skill.get("commit")
+    validate_commit_ref(effective_pin)
     manifest = load_manifest(root)
 
     if target.exists() and not force:
         if (target / ".git").exists():
-            print(f"'{target}' already exists, pulling latest instead of re-cloning")
-            run_git(["pull", "--ff-only"], cwd=str(target))
+            print(f"'{target}' already exists, syncing checkout instead of re-cloning")
+            checkout_skill_ref(target, branch, pinned=effective_pin)
         else:
             fail(
                 f"path exists but is not a git checkout: {target}\n"
@@ -520,16 +589,16 @@ def install_skill(skill, root, force=False, dep_mode="run", yes=False):
             )
     elif target.exists() and force:
         if (target / ".git").exists():
-            print(f"force update: pulling latest in {target}")
-            run_git(["pull", "--ff-only"], cwd=str(target))
+            print(f"force update: syncing checkout in {target}")
+            checkout_skill_ref(target, branch, pinned=effective_pin)
         else:
             print(f"force replace: removing {target}")
             remove_tree(target)
-            clone_skill(skill, target)
+            clone_skill(skill, target, pinned_commit=effective_pin)
     else:
         root.mkdir(parents=True, exist_ok=True)
         print(f"cloning {skill['repo']} -> {target}")
-        clone_skill(skill, target)
+        clone_skill(skill, target, pinned_commit=effective_pin)
 
     verify = skill.get("install", {}).get("verify")
     if verify and not (target / verify).exists():
@@ -537,22 +606,28 @@ def install_skill(skill, root, force=False, dep_mode="run", yes=False):
 
     deps_state = handle_dep_setup(skill["name"], target, dep_mode, yes)
 
+    head_sha = run_git(["rev-parse", "HEAD"], cwd=str(target))
     entry = manifest["skills"].get(skill["name"], {})
     entry.update(
         {
             "repo": skill["repo"],
             "branch": branch,
             "version": skill.get("version"),
-            "commit": run_git(["rev-parse", "--short", "HEAD"], cwd=str(target)),
+            "commit": head_sha[:12],
             "installedAt": entry.get("installedAt") or now_iso(),
             "updatedAt": now_iso(),
         }
     )
+    if effective_pin:
+        entry["pinnedCommit"] = effective_pin
+    else:
+        entry.pop("pinnedCommit", None)
     if deps_state:
         entry["deps"] = deps_state
     manifest["skills"][skill["name"]] = entry
     save_manifest(root, manifest)
-    print(f"installed: {skill['name']} -> {target}")
+    pin_note = f" (pinned: {effective_pin})" if effective_pin else ""
+    print(f"installed: {skill['name']} -> {target}{pin_note}")
 
 
 # ---------------------------------------------------------------------------
@@ -593,9 +668,7 @@ def cmd_info(args):
 
 
 def cmd_install(args):
-    catalog = load_catalog()
-    skill = find_skill(catalog, args.name)
-    if skill.get("builtin") and skill["name"] == "agent-workflow":
+    if args.name == "agent-workflow":
         instructions_path = resolve_instructions_path()
         result = install_workflow_block(instructions_path, force=args.force)
         if result == "already_installed":
@@ -603,6 +676,8 @@ def cmd_install(args):
         else:
             print(f"agent-workflow (built-in): installed WORKING PROTOCOL into {instructions_path}")
         return
+    catalog = load_catalog()
+    skill = find_skill(catalog, args.name)
     if not args.path and not args.project:
         targets = skill_targets(skill)
         agent = args.agent or (targets[0] if targets else "kilo")
@@ -610,18 +685,56 @@ def cmd_install(args):
         args.agent = agent
     root = resolve_root(args)
     dep_mode = "skip" if args.no_deps else "run"
-    install_skill(skill, root, force=args.force, dep_mode=dep_mode, yes=args.yes)
+    install_skill(
+        skill,
+        root,
+        force=args.force,
+        dep_mode=dep_mode,
+        yes=args.yes,
+        pinned_commit=args.commit,
+    )
+
+
+def print_supply_chain_diff(name, target, before, target_sha):
+    print(f"\n=== incoming update for '{name}': {before[:12]} -> {target_sha[:12]} ===")
+    log_res = subprocess.run(
+        ["git", "log", "--oneline", f"{before}..{target_sha}"],
+        cwd=str(target),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if log_res.returncode == 0 and log_res.stdout.strip():
+        for line in log_res.stdout.strip().splitlines():
+            print(f"  commit: {line}")
+    stat_out = run_git(["diff", "--stat", before, target_sha], cwd=str(target))
+    if stat_out:
+        print(stat_out)
+    surface_diff = run_git(
+        ["diff", before, target_sha, "--", "SKILL.md", "skill.deps.json", "scripts"],
+        cwd=str(target),
+    )
+    if surface_diff:
+        print("--- instruction & dependency surface diff (SKILL.md / skill.deps.json / scripts/) ---")
+        print(surface_diff)
+        print("--- end surface diff ---")
+    else:
+        print("(no changes in SKILL.md, skill.deps.json, or scripts/)")
 
 
 def cmd_update(args):
     if not git_available():
         fail("git is required but was not found in PATH")
+    validate_commit_ref(args.commit)
     catalog = load_catalog()
     catalog_by_name = {s["name"]: s for s in catalog}
     root = resolve_root(args)
     manifest = load_manifest(root)
 
     if args.all:
+        if args.commit:
+            fail("--commit cannot be combined with --all")
         names = sorted(manifest["skills"].keys())
         if not names:
             print(f"no skills installed in {root}")
@@ -629,19 +742,59 @@ def cmd_update(args):
     else:
         if not args.name:
             fail("provide a skill name or use --all")
-        find_skill(catalog, args.name)
+        if args.name not in manifest["skills"]:
+            find_skill(catalog, args.name)
         names = [args.name]
 
+    changed_manifest = False
     for name, target in resolve_installed_dirs(root, names):
         if not (target / ".git").exists():
             print(f"skip: {target} is not a git checkout")
             continue
+        entry = manifest["skills"].setdefault(name, {})
+        catalog_skill = catalog_by_name.get(name) or {}
+        branch = entry.get("branch") or catalog_skill.get("branch") or "main"
+        pinned = (
+            None
+            if args.unpin
+            else (args.commit or catalog_skill.get("commit") or entry.get("pinnedCommit"))
+        )
+        validate_commit_ref(pinned)
+
         before = run_git(["rev-parse", "HEAD"], cwd=str(target))
-        run_git(["pull", "--ff-only"], cwd=str(target))
-        after = run_git(["rev-parse", "HEAD"], cwd=str(target))
-        state = "updated" if before != after else "already up to date"
-        print(f"{name}: {state} ({target})")
-        if state == "updated" and not args.no_deps:
+        target_sha = fetch_target_commit(target, branch, pinned=pinned)
+        if before == target_sha:
+            pin_label = f" [pinned:{pinned}]" if pinned else ""
+            print(f"{name}: already up to date ({before[:12]}){pin_label} ({target})")
+            if args.unpin and "pinnedCommit" in entry:
+                entry.pop("pinnedCommit", None)
+                changed_manifest = True
+            continue
+
+        print_supply_chain_diff(name, target, before, target_sha)
+        if args.dry_run:
+            print(f"{name}: dry-run only; checkout left at {before[:12]}")
+            continue
+
+        if not args.yes:
+            try:
+                if not sys.stdin.isatty():
+                    raise EOFError
+                ans = input(
+                    f"apply update for '{name}' ({before[:7]} -> {target_sha[:7]})? [y/N] "
+                ).strip().lower()
+            except (EOFError, KeyboardInterrupt):
+                fail(
+                    f"update for '{name}' requires review of the diff above; "
+                    "re-run with --yes after reviewing (or --dry-run to inspect only)"
+                )
+            if ans not in ("y", "yes", "e", "evet"):
+                print(f"{name}: update skipped")
+                continue
+
+        after = checkout_skill_ref(target, branch, pinned=pinned, target_sha=target_sha)
+        print(f"{name}: updated ({before[:7]} -> {after[:7]}) ({target})")
+        if not args.no_deps:
             deps = load_deps(target)
             if deps:
                 mode = "run" if args.yes else "plan"
@@ -651,17 +804,22 @@ def cmd_update(args):
                         f"  hint: dependency plan shown; apply with: "
                         f"foxdim-skills deps {name} --yes"
                     )
-        entry = manifest["skills"].setdefault(name, {})
-        catalog_skill = catalog_by_name.get(name)
         entry.update(
             {
-                "repo": entry.get("repo") or (catalog_skill or {}).get("repo"),
-                "version": (catalog_skill or {}).get("version", entry.get("version")),
-                "commit": after[:7],
+                "repo": entry.get("repo") or catalog_skill.get("repo"),
+                "branch": branch,
+                "version": catalog_skill.get("version", entry.get("version")),
+                "commit": after[:12],
                 "updatedAt": now_iso(),
             }
         )
-    save_manifest(root, manifest)
+        if pinned:
+            entry["pinnedCommit"] = pinned
+        else:
+            entry.pop("pinnedCommit", None)
+        changed_manifest = True
+    if changed_manifest:
+        save_manifest(root, manifest)
 
 
 def resolve_installed_dirs(root, names):
@@ -749,15 +907,80 @@ def cmd_installed(args):
         print(f"{name:<28} [{managed}]{version_text}{deps_text}{in_catalog}")
 
 
+def validate_strict_repo():
+    errors = []
+    raw_catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8-sig"))
+    if raw_catalog.get("schemaVersion") != 1:
+        errors.append("catalog schemaVersion must be 1")
+    seen = set()
+    for skill in raw_catalog.get("skills", []):
+        name = skill.get("name", "")
+        if not SKILL_NAME_RE.fullmatch(name):
+            errors.append(f"invalid skill name '{name}' (use lowercase letters, digits, hyphens)")
+        if name in seen:
+            errors.append(f"duplicate skill name '{name}'")
+        seen.add(name)
+        keywords = skill.get("keywords")
+        if not isinstance(keywords, list) or not keywords or not all(isinstance(k, str) and k.strip() for k in keywords):
+            errors.append(f"skill '{name}' must define a non-empty 'keywords' string list")
+        install_cfg = skill.get("install") or {}
+        if not install_cfg.get("verify"):
+            errors.append(f"skill '{name}' missing install.verify")
+        targets = install_cfg.get("targets")
+        if not isinstance(targets, list) or not targets:
+            errors.append(f"skill '{name}' must define non-empty install.targets")
+        else:
+            unknown = [t for t in targets if t not in AGENT_TARGETS]
+            if unknown:
+                errors.append(f"skill '{name}' has unknown install.targets: {', '.join(unknown)}")
+        commit = skill.get("commit")
+        if commit is not None and not COMMIT_RE.fullmatch(str(commit)):
+            errors.append(f"skill '{name}' has invalid commit SHA '{commit}'")
+
+    for extra_json in (REPO_ROOT / "catalog" / "_template.json", REPO_ROOT / "catalog" / "_deps_template.json"):
+        if not extra_json.exists():
+            errors.append(f"missing template JSON: {extra_json}")
+        else:
+            try:
+                json.loads(extra_json.read_text(encoding="utf-8-sig"))
+            except json.JSONDecodeError as exc:
+                errors.append(f"invalid JSON in {extra_json.name}: {exc}")
+
+    ctrl_tpl = TEMPLATES_DIR / "controller.md"
+    if not ctrl_tpl.exists():
+        errors.append(f"missing template: {ctrl_tpl}")
+    else:
+        ctext = ctrl_tpl.read_text(encoding="utf-8-sig")
+        for token in (CONTROLLER_START, CONTROLLER_END, "{manager_script}"):
+            if token not in ctext:
+                errors.append(f"templates/controller.md missing token: {token}")
+
+    wf_tpl = TEMPLATES_DIR / "agent-workflow.md"
+    if not wf_tpl.exists():
+        errors.append(f"missing template: {wf_tpl}")
+    else:
+        wtext = wf_tpl.read_text(encoding="utf-8-sig")
+        for token in (WORKFLOW_START, WORKFLOW_END, "# WORKING PROTOCOL"):
+            if token not in wtext:
+                errors.append(f"templates/agent-workflow.md missing token: {token}")
+
+    if errors:
+        fail("strict validation failed:\n  - " + "\n  - ".join(errors))
+
+
 def cmd_check(args):
     catalog = load_catalog()
+    if getattr(args, "strict", False):
+        validate_strict_repo()
     print(f"catalog OK: {CATALOG_PATH}")
     print(f"{len(catalog)} skill(s) defined")
+    if getattr(args, "strict", False):
+        print("strict schema & template checks: OK")
     if not git_available():
         print("warning: git not found in PATH; install/update will not work")
-    for agent, targets in AGENT_TARGETS.items():
-        for scope, root in targets.items():
-            print(f"agent '{agent}' {scope}: {root}")
+    for agent in AGENT_TARGETS:
+        for scope in ("global", "project"):
+            print(f"agent '{agent}' {scope}: {target_dir_for(agent, scope)}")
 
 
 def cmd_deps(args):
@@ -778,8 +1001,8 @@ def cmd_deps(args):
         names = [args.name]
     mode = "plan" if args.dry_run else "run"
     for name in names:
-        if catalog_by_name.get(name, {}).get("builtin"):
-            print(f"{name}: built-in skill - no external dependencies")
+        if name == "agent-workflow" or catalog_by_name.get(name, {}).get("builtin"):
+            print(f"{name}: built-in tier - no external dependencies")
             continue
         target = root / name
         if not target.exists():
@@ -818,7 +1041,7 @@ def cmd_doctor(args):
     failures = 0
     for name in names:
         cat_skill = catalog_by_name.get(name, {})
-        if cat_skill.get("builtin") and name == "agent-workflow":
+        if name == "agent-workflow" or cat_skill.get("builtin"):
             inst_path = resolve_instructions_path()
             text = inst_path.read_text(encoding="utf-8-sig") if inst_path.exists() else ""
             issues = [] if has_workflow(text) else [f"WORKING PROTOCOL not installed in {inst_path}"]
@@ -1023,9 +1246,45 @@ def remove_workflow_block(instructions_path):
     return "removed"
 
 
+def has_claude_bridge(text):
+    return bool(re.search(r"(^|\s)@AGENTS\.md(\s|$)", text))
+
+
+def install_claude_bridge(instructions_filename="AGENTS.md"):
+    claude_path = Path.cwd() / "CLAUDE.md"
+    if claude_path.name.lower() == instructions_filename.lower():
+        return "not_needed"
+    existing = claude_path.read_text(encoding="utf-8-sig") if claude_path.exists() else ""
+    ref_token = f"@{instructions_filename}"
+    if re.search(rf"(^|\s){re.escape(ref_token)}(\s|$)", existing):
+        return "already_present"
+    bridge_block = f"{CLAUDE_BRIDGE_START}\n{ref_token}\n{CLAUDE_BRIDGE_END}"
+    remainder = strip_marked_block(existing, CLAUDE_BRIDGE_START, CLAUDE_BRIDGE_END).strip()
+    updated = f"{bridge_block}\n\n{remainder}\n" if remainder else f"{bridge_block}\n"
+    claude_path.write_text(updated, encoding="utf-8")
+    return "installed"
+
+
+def remove_claude_bridge():
+    claude_path = Path.cwd() / "CLAUDE.md"
+    if not claude_path.exists():
+        return "not_installed"
+    existing = claude_path.read_text(encoding="utf-8-sig")
+    if CLAUDE_BRIDGE_START not in existing or CLAUDE_BRIDGE_END not in existing:
+        return "not_installed"
+    cleaned = strip_marked_block(existing, CLAUDE_BRIDGE_START, CLAUDE_BRIDGE_END)
+    if cleaned.strip():
+        claude_path.write_text(cleaned, encoding="utf-8")
+    else:
+        claude_path.unlink()
+    return "removed"
+
+
 def project_status(instructions_path=None):
     inst = instructions_path or resolve_instructions_path()
     text = inst.read_text(encoding="utf-8-sig") if inst.exists() else ""
+    claude_path = Path.cwd() / "CLAUDE.md"
+    claude_text = claude_path.read_text(encoding="utf-8-sig") if claude_path.exists() else ""
     sm_state = load_json_state(SKILL_MANAGER_STATE_REL)
     wf_state = load_json_state(WORKFLOW_STATE_REL)
     project_path = Path.cwd() / PROJECT_FILE
@@ -1046,6 +1305,7 @@ def project_status(instructions_path=None):
         "controllerDeclined": bool(sm_state.get("declined")) and not ctrl_installed,
         "workflowInstalled": wf_installed,
         "workflowDeclined": bool(wf_state.get("declined")) and not wf_installed,
+        "claudeBridgeInstalled": has_claude_bridge(claude_text),
         "projectFile": str(project_path),
         "projectFileExists": project_path.exists(),
         "projectSkills": project_skills,
@@ -1114,6 +1374,7 @@ def cmd_status(args):
     wf = "installed" if st["workflowInstalled"] else ("declined" if st["workflowDeclined"] else "not installed")
     print(f"tier 1 controller : {ctrl}")
     print(f"tier 2 workflow   : {wf}")
+    print(f"claude @AGENTS.md : {'installed' if st['claudeBridgeInstalled'] else 'not present'}")
     if st["projectFileExists"]:
         skills_str = ", ".join(st["projectSkills"]) or "(none)"
         print(f"project skills    : {skills_str} ({st['projectFile']})")
@@ -1173,6 +1434,10 @@ def cmd_init(args):
         if args.all:
             wf_res = remove_workflow_block(instructions_path)
             print(f"workflow: {wf_res} ({instructions_path})")
+        if not instructions_path.exists() or args.all or agent == "claude" or args.claude_bridge:
+            cb_res = remove_claude_bridge()
+            if cb_res == "removed":
+                print(f"claude bridge: removed ({Path.cwd() / 'CLAUDE.md'})")
         return
 
     if args.decline:
@@ -1181,7 +1446,14 @@ def cmd_init(args):
         return
 
     explicit_mode = any(
-        [args.controller, args.workflow, args.no_workflow, args.yes, bool(args.skill)]
+        [
+            args.controller,
+            args.workflow,
+            args.no_workflow,
+            args.yes,
+            args.claude_bridge,
+            bool(args.skill),
+        ]
     )
 
     do_controller = False
@@ -1234,6 +1506,17 @@ def cmd_init(args):
         save_json_state(WORKFLOW_STATE_REL, {"declined": True})
         print(f"workflow: skipped (recorded in {WORKFLOW_STATE_REL})")
 
+    should_bridge_claude = (
+        agent == "claude"
+        or args.claude_bridge
+        or (Path.cwd() / "CLAUDE.md").exists()
+        or (Path.cwd() / ".claude").exists()
+    )
+    if should_bridge_claude and (do_controller or do_workflow or args.claude_bridge):
+        cb_res = install_claude_bridge(instructions_path.name)
+        if cb_res in ("installed", "already_present"):
+            print(f"claude bridge ({cb_res}): {Path.cwd() / 'CLAUDE.md'} -> @{instructions_path.name}")
+
     if args.skill:
         data, project_path = ensure_project_skills(agent, scope, args.skill)
         print(f"project file: {project_path} (skills: {', '.join(data['skills'])})")
@@ -1251,35 +1534,40 @@ def cmd_sync(args):
         return
     catalog = load_catalog()
     agent = project.get("agent", "kilo")
-    root = AGENT_TARGETS[agent][project.get("scope", "project")]
+    root = target_dir_for(agent, project.get("scope", "project"))
     dep_mode = "skip" if args.no_deps else ("plan" if args.plan else "run")
     update_gitignore_block(agent)
     for name in names:
-        skill = find_skill(catalog, name)
-        if skill.get("builtin") and skill["name"] == "agent-workflow":
+        if name == "agent-workflow":
             inst = resolve_instructions_path()
             res = install_workflow_block(inst, force=args.force)
             print(f"agent-workflow (built-in): {res} ({inst})")
             continue
+        skill = find_skill(catalog, name)
         check_agent_support(skill, agent)
         install_skill(skill, root, force=args.force, dep_mode=dep_mode, yes=args.yes)
 
 
 def cmd_add(args):
-    catalog = load_catalog()
-    skill = find_skill(catalog, args.name)
-    project, _ = ensure_project_skills(args.agent or "kilo", "project", [args.name])
-    print(f"added '{args.name}' to {PROJECT_FILE}")
-    if skill.get("builtin") and skill["name"] == "agent-workflow":
+    if args.name == "agent-workflow":
         inst = resolve_instructions_path()
         res = install_workflow_block(inst, force=args.force)
         print(f"agent-workflow (built-in): {res} ({inst})")
         return
+    catalog = load_catalog()
+    skill = find_skill(catalog, args.name)
+    project, _ = ensure_project_skills(args.agent or "kilo", "project", [args.name])
+    print(f"added '{args.name}' to {PROJECT_FILE}")
     agent = project.get("agent", "kilo")
     check_agent_support(skill, agent)
-    root = AGENT_TARGETS[agent][project.get("scope", "project")]
+    root = target_dir_for(agent, project.get("scope", "project"))
     install_skill(
-        skill, root, force=args.force, dep_mode="skip" if args.no_deps else "run", yes=args.yes
+        skill,
+        root,
+        force=args.force,
+        dep_mode="skip" if args.no_deps else "run",
+        yes=args.yes,
+        pinned_commit=args.commit,
     )
 
 
@@ -1334,16 +1622,20 @@ def build_parser():
 
     p = sub.add_parser("install", help="install a skill from the catalog")
     p.add_argument("name")
+    p.add_argument("--commit", default=None, help="pin checkout to a specific commit SHA")
     p.add_argument("--force", action="store_true", help="replace existing directory")
     p.add_argument("--no-deps", action="store_true", help="skip dependency setup")
     p.add_argument("--yes", action="store_true", help="auto-approve dependency steps")
     add_target_flags(p)
     p.set_defaults(func=cmd_install)
 
-    p = sub.add_parser("update", help="git pull installed skill(s)")
+    p = sub.add_parser("update", help="fetch, preview SKILL.md diff, and update installed skill(s)")
     p.add_argument("name", nargs="?")
     p.add_argument("--all", action="store_true")
-    p.add_argument("--yes", action="store_true", help="auto-approve dependency steps")
+    p.add_argument("--dry-run", action="store_true", help="fetch and show SKILL.md/deps diff without applying")
+    p.add_argument("--commit", default=None, help="pin update to a specific commit SHA")
+    p.add_argument("--unpin", action="store_true", help="clear a previously pinned commit and follow branch tip")
+    p.add_argument("--yes", action="store_true", help="apply update and dependency steps without interactive prompt")
     p.add_argument("--no-deps", action="store_true", help="skip dependency re-check")
     add_target_flags(p)
     p.set_defaults(func=cmd_update)
@@ -1360,6 +1652,7 @@ def build_parser():
     p.set_defaults(func=cmd_installed)
 
     p = sub.add_parser("check", help="validate catalog and show target directories")
+    p.add_argument("--strict", action="store_true", help="strictly validate catalog schema and templates")
     p.set_defaults(func=cmd_check)
 
     p = sub.add_parser("deps", help="show/install/repair a skill's dependencies")
@@ -1394,6 +1687,7 @@ def build_parser():
     p.add_argument("--controller", action="store_true", help="prepend/update Skill Manager Controller at top of AGENTS.md")
     p.add_argument("--workflow", action="store_true", help="also install Agent Workflow (WORKING PROTOCOL) into AGENTS.md")
     p.add_argument("--no-workflow", action="store_true", help="skip Agent Workflow and record declined state")
+    p.add_argument("--claude-bridge", action="store_true", help="ensure CLAUDE.md imports @AGENTS.md for Claude Code")
     p.add_argument("--decline", action="store_true", help="record declined state without modifying AGENTS.md")
     p.add_argument("--remove", action="store_true", help="remove Skill Manager Controller from AGENTS.md")
     p.add_argument("--all", action="store_true", help="with --remove, also remove Agent Workflow from AGENTS.md")
@@ -1411,6 +1705,7 @@ def build_parser():
     p = sub.add_parser("add", help="add a skill to foxdim.project.json and install it")
     p.add_argument("name")
     p.add_argument("--agent", choices=sorted(AGENT_TARGETS), default=None)
+    p.add_argument("--commit", default=None, help="pin checkout to a specific commit SHA")
     p.add_argument("--force", action="store_true")
     p.add_argument("--no-deps", action="store_true")
     p.add_argument("--yes", action="store_true")
