@@ -221,6 +221,55 @@ class FoxdimSkillsCLITests(unittest.TestCase):
         )
         self.assertEqual(r_dep_ok.returncode, 0, msg=r_dep_ok.stderr)
 
+    def test_sha256_full_commit_pinning(self):
+        upstream = self.tmp / "sha256-skill"
+        upstream.mkdir()
+        (upstream / "SKILL.md").write_text("# SHA-256 Skill\n", encoding="utf-8")
+        self.git(upstream, "init", "--object-format=sha256", "-b", "main")
+        self.git(upstream, "add", "-A")
+        self.git(upstream, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-m", "init")
+        full_sha256 = self.git(upstream, "rev-parse", "HEAD")
+        self.assertEqual(len(full_sha256), 64)
+
+        catalog_path = self.tmp / "sha256-catalog.json"
+        catalog_path.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "skills": [
+                        {
+                            "name": "sha256-skill",
+                            "repo": upstream.as_posix(),
+                            "branch": "main",
+                            "commit": full_sha256,
+                            "version": "1.0.0",
+                            "summary": "SHA-256 repository skill.",
+                            "keywords": ["sha256"],
+                            "install": {"verify": "SKILL.md", "targets": ["kilo"]},
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        r_chk = self.run_cli("check", "--strict", cwd=REPO_ROOT, catalog=catalog_path)
+        self.assertEqual(r_chk.returncode, 0, msg=r_chk.stderr)
+
+        skills_dir = self.tmp / "sha256-installed"
+        r_inst = self.run_cli(
+            "install",
+            "sha256-skill",
+            "--commit",
+            full_sha256,
+            "--no-deps",
+            "--path",
+            str(skills_dir),
+            catalog=catalog_path,
+        )
+        self.assertEqual(r_inst.returncode, 0, msg=r_inst.stderr)
+        self.assertEqual(self.git(skills_dir / "sha256-skill", "rev-parse", "HEAD"), full_sha256)
+
 
 if __name__ == "__main__":
     unittest.main()

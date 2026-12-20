@@ -18,7 +18,7 @@ Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI c
 
 ```bash
 # 1. Install the manager globally (release-pinned)
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.0/install.sh | bash -s -- --tag v2.0.0
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.sh | bash -s -- --tag v2.0.1
 
 # 2. Initialize your project (adds Controller to AGENTS.md + optional WORKING PROTOCOL)
 python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py init
@@ -56,13 +56,13 @@ Custom directories work anywhere with `--path <dir>`.
 
 ## 1. Installation
 
-Pinning to a release tag (`v2.0.0`) is recommended over piping `main`.
+Pinning to a release tag (`v2.0.1`) is recommended over piping `main`.
 
 **Windows (PowerShell):**
 
 ```powershell
 # Release-pinned one-liner
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.0/install.ps1))) -Tag v2.0.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.ps1))) -Tag v2.0.1
 
 # From a local checkout (e.g. for Claude Code or Codex)
 powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
 
 ```bash
 # Release-pinned one-liner
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.0/install.sh | bash -s -- --tag v2.0.0
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.sh | bash -s -- --tag v2.0.1
 
 # From a local checkout
 ./install.sh --agent codex
@@ -81,7 +81,7 @@ curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.0/i
 **Manual Git clone:**
 
 ```bash
-git clone --branch v2.0.0 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
+git clone --branch v2.0.1 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
 python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py check --strict
 ```
 

@@ -38,7 +38,7 @@ SKILL_MANAGER_STATE_REL = Path(".agents") / "skill-manager.json"
 WORKFLOW_STATE_REL = Path(".agents") / "agent-workflow.json"
 
 ALLOWED_DEP_PROGRAMS = {"python", "pip", "npm", "npx", "git"}
-COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+COMMIT_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
 SKILL_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 
 AGENT_TARGETS = {
@@ -512,7 +512,7 @@ def deps_issues(target, deps):
 
 def validate_commit_ref(commit):
     if commit is not None and not COMMIT_RE.fullmatch(commit):
-        fail(f"invalid commit SHA '{commit}' (expected 7-40 hex characters)")
+        fail(f"invalid commit SHA '{commit}' (expected 7-64 hex characters)")
 
 
 def commit_exists_locally(target, rev):
