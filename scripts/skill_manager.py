@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FOXDIM Agent Skill Manager - browse, install, update and remove catalog skills."""
+"""Agent Skill Manager - browse, install, update and remove catalog skills."""
 
 import argparse
 import json
@@ -14,25 +14,23 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CATALOG_PATH = Path(
-    os.environ.get("FOXDIM_SKILLS_CATALOG")
+    os.environ.get("AGENT_SKILL_MANAGER_CATALOG")
     or (REPO_ROOT / "catalog" / "skills.json")
 )
-MANIFEST_NAME = ".foxdim-skills.json"
-PROJECT_FILE = "foxdim.project.json"
+MANIFEST_NAME = ".agent-skill-manager.json"
+PROJECT_FILE = "skills.project.json"
 DEPS_FILE = "skill.deps.json"
 TEMPLATES_DIR = REPO_ROOT / "templates"
 
 CONTROLLER_START = "<!-- agent-skill-manager:start -->"
 CONTROLLER_END = "<!-- agent-skill-manager:end -->"
-LEGACY_TRIGGER_START = "<!-- foxdim-skills:start -->"
-LEGACY_TRIGGER_END = "<!-- foxdim-skills:end -->"
 WORKFLOW_START = "<!-- agent-workflow:start -->"
 WORKFLOW_END = "<!-- agent-workflow:end -->"
 LEGACY_WORKFLOW_MARKER = "<!-- agent-workflow -->"
 CLAUDE_BRIDGE_START = "<!-- agent-skill-manager:claude-bridge:start -->"
 CLAUDE_BRIDGE_END = "<!-- agent-skill-manager:claude-bridge:end -->"
-GITIGNORE_START = "# foxdim-skills:begin"
-GITIGNORE_END = "# foxdim-skills:end"
+GITIGNORE_START = "# agent-skill-manager:begin"
+GITIGNORE_END = "# agent-skill-manager:end"
 
 SKILL_MANAGER_STATE_REL = Path(".agents") / "skill-manager.json"
 WORKFLOW_STATE_REL = Path(".agents") / "agent-workflow.json"
@@ -108,21 +106,25 @@ def find_skill(catalog, name):
     fail(f"skill not found: {name}\navailable skills: {known}")
 
 
+def resolve_project_file():
+    return Path.cwd() / PROJECT_FILE
+
+
 def load_project_file():
-    path = Path.cwd() / PROJECT_FILE
+    path = resolve_project_file()
     if not path.exists():
-        fail(f"project file not found: {path}\nrun 'init' first: foxdim-skills init")
+        fail(f"project file not found: {path}\nrun 'init' first: agent-skill-manager init")
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except json.JSONDecodeError as exc:
-        fail(f"invalid {PROJECT_FILE}: {exc}")
+        fail(f"invalid {path.name}: {exc}")
     if not isinstance(data.get("skills"), list):
-        fail(f"{PROJECT_FILE} must contain a 'skills' list")
+        fail(f"{path.name} must contain a 'skills' list")
     agent = data.get("agent", "kilo")
     if agent not in AGENT_TARGETS:
-        fail(f"unknown agent '{agent}' in {PROJECT_FILE}")
+        fail(f"unknown agent '{agent}' in {path.name}")
     if data.get("scope", "project") not in ("global", "project"):
-        fail(f"invalid 'scope' in {PROJECT_FILE} (use 'global' or 'project')")
+        fail(f"invalid 'scope' in {path.name} (use 'global' or 'project')")
     return data, path
 
 
@@ -424,7 +426,7 @@ def handle_dep_setup(name, target, dep_mode, yes):
     if missing:
         fail(
             f"missing required programs for '{name}': {', '.join(missing)}\n"
-            f"install them first, then run: foxdim-skills deps {name}"
+            f"install them first, then run: agent-skill-manager deps {name}"
         )
     if not yes:
         try:
@@ -557,16 +559,19 @@ def clone_skill(skill, target, pinned_commit=None):
     branch = skill.get("branch", "main")
     effective_pin = pinned_commit or skill.get("commit")
     validate_commit_ref(effective_pin)
+    run_git(["clone", "--depth", "1", "--branch", branch, skill["repo"], str(target)])
     if effective_pin:
-        run_git(["clone", "--branch", branch, skill["repo"], str(target)])
+        if not commit_exists_locally(target, effective_pin):
+            if run_git(["rev-parse", "--is-shallow-repository"], cwd=str(target)) == "true":
+                run_git(["fetch", "--unshallow", "origin"], cwd=str(target))
+            else:
+                run_git(["fetch", "origin"], cwd=str(target))
         if not commit_exists_locally(target, effective_pin):
             fail(f"pinned commit '{effective_pin}' not found in {skill['repo']}")
         resolved = run_git(["rev-parse", f"{effective_pin}^{{commit}}"], cwd=str(target))
         if not resolved.lower().startswith(effective_pin.lower()):
             fail(f"resolved commit {resolved} does not match pinned prefix {effective_pin}")
         run_git(["checkout", "--detach", resolved], cwd=str(target))
-    else:
-        run_git(["clone", "--depth", "1", "--branch", branch, skill["repo"], str(target)])
 
 
 def install_skill(skill, root, force=False, dep_mode="run", yes=False, pinned_commit=None):
@@ -802,7 +807,7 @@ def cmd_update(args):
                 if dep_state == "planned":
                     print(
                         f"  hint: dependency plan shown; apply with: "
-                        f"foxdim-skills deps {name} --yes"
+                        f"agent-skill-manager deps {name} --yes"
                     )
         entry.update(
             {
@@ -934,7 +939,11 @@ def validate_strict_repo():
             if unknown:
                 errors.append(f"skill '{name}' has unknown install.targets: {', '.join(unknown)}")
         commit = skill.get("commit")
-        if commit is not None and not COMMIT_RE.fullmatch(str(commit)):
+        if not commit:
+            errors.append(
+                f"skill '{name}' missing required pinned 'commit' SHA (supply-chain pin required in strict mode)"
+            )
+        elif not COMMIT_RE.fullmatch(str(commit)):
             errors.append(f"skill '{name}' has invalid commit SHA '{commit}'")
 
     for extra_json in (REPO_ROOT / "catalog" / "_template.json", REPO_ROOT / "catalog" / "_deps_template.json"):
@@ -987,13 +996,14 @@ def cmd_deps(args):
     root = resolve_root(args)
     catalog_by_name = {s["name"]: s for s in load_catalog()}
     if getattr(args, "project", False):
-        if not (Path.cwd() / PROJECT_FILE).exists():
+        proj_path = resolve_project_file()
+        if not proj_path.exists():
             print(f"no {PROJECT_FILE} in current project; nothing to check")
             return
         project, _ = load_project_file()
         names = project.get("skills", [])
         if not names:
-            print(f"no skills listed in {PROJECT_FILE}")
+            print(f"no skills listed in {proj_path.name}")
             return
     else:
         if not args.name:
@@ -1024,7 +1034,8 @@ def cmd_doctor(args):
     manifest = load_manifest(root)
     catalog_by_name = {s["name"]: s for s in load_catalog()}
     if getattr(args, "project", False):
-        if not (Path.cwd() / PROJECT_FILE).exists():
+        proj_path = resolve_project_file()
+        if not proj_path.exists():
             if args.json:
                 emit_json({})
             else:
@@ -1066,7 +1077,7 @@ def cmd_doctor(args):
         emit_json(results)
     if failures:
         print(
-            f"\n{failures} skill(s) with problems; repair with: foxdim-skills deps <name>",
+            f"\n{failures} skill(s) with problems; repair with: agent-skill-manager deps <name>",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -1107,7 +1118,7 @@ def controller_block_text():
     template_path = TEMPLATES_DIR / "controller.md"
     if not template_path.exists():
         fail(f"missing controller template: {template_path}")
-    script = REPO_ROOT / "scripts" / "foxdim_skills.py"
+    script = REPO_ROOT / "scripts" / "skill_manager.py"
     raw = template_path.read_text(encoding="utf-8-sig").strip()
     return raw.replace("{manager_script}", str(script))
 
@@ -1120,9 +1131,7 @@ def workflow_block_text():
 
 
 def has_controller(text):
-    return (CONTROLLER_START in text and CONTROLLER_END in text) or (
-        LEGACY_TRIGGER_START in text and LEGACY_TRIGGER_END in text
-    )
+    return CONTROLLER_START in text and CONTROLLER_END in text
 
 
 def has_workflow(text):
@@ -1162,8 +1171,7 @@ def replace_block(text, start, end, block):
 
 
 def prepend_or_replace_controller(text, block):
-    without_legacy = strip_marked_block(text, LEGACY_TRIGGER_START, LEGACY_TRIGGER_END)
-    without_current = strip_marked_block(without_legacy, CONTROLLER_START, CONTROLLER_END)
+    without_current = strip_marked_block(text, CONTROLLER_START, CONTROLLER_END)
     remainder = without_current.strip()
     if remainder:
         return f"{block}\n\n{remainder}\n"
@@ -1191,8 +1199,7 @@ def remove_controller_block(instructions_path):
     if not has_controller(existing):
         save_json_state(SKILL_MANAGER_STATE_REL, {"declined": True})
         return "not_installed"
-    cleaned = strip_marked_block(existing, LEGACY_TRIGGER_START, LEGACY_TRIGGER_END)
-    cleaned = strip_marked_block(cleaned, CONTROLLER_START, CONTROLLER_END)
+    cleaned = strip_marked_block(existing, CONTROLLER_START, CONTROLLER_END)
     if cleaned.strip():
         instructions_path.write_text(cleaned, encoding="utf-8")
     else:
@@ -1287,7 +1294,7 @@ def project_status(instructions_path=None):
     claude_text = claude_path.read_text(encoding="utf-8-sig") if claude_path.exists() else ""
     sm_state = load_json_state(SKILL_MANAGER_STATE_REL)
     wf_state = load_json_state(WORKFLOW_STATE_REL)
-    project_path = Path.cwd() / PROJECT_FILE
+    project_path = resolve_project_file()
     project_skills = []
     if project_path.exists():
         try:
@@ -1331,11 +1338,11 @@ def update_gitignore_block(agent):
 
 
 def ensure_project_skills(agent, scope, skill_names):
-    project_path = Path.cwd() / PROJECT_FILE
+    project_path = resolve_project_file()
     if project_path.exists():
         data = json.loads(project_path.read_text(encoding="utf-8-sig"))
         if not isinstance(data.get("skills"), list):
-            fail(f"{PROJECT_FILE} must contain a 'skills' list")
+            fail(f"{project_path.name} must contain a 'skills' list")
         data.setdefault("agent", agent)
         data.setdefault("scope", scope)
     else:
@@ -1379,7 +1386,7 @@ def cmd_status(args):
         skills_str = ", ".join(st["projectSkills"]) or "(none)"
         print(f"project skills    : {skills_str} ({st['projectFile']})")
     else:
-        print("project skills    : (no foxdim.project.json)")
+        print(f"project skills    : (no {PROJECT_FILE})")
 
 
 def cmd_workflow(args):
@@ -1524,13 +1531,14 @@ def cmd_init(args):
 
 
 def cmd_sync(args):
-    if not (Path.cwd() / PROJECT_FILE).exists():
+    proj_path = resolve_project_file()
+    if not proj_path.exists():
         print(f"no {PROJECT_FILE} in current project; nothing to sync")
         return
     project, _ = load_project_file()
     names = project.get("skills", [])
     if not names:
-        print(f"no skills listed in {PROJECT_FILE}; nothing to sync")
+        print(f"no skills listed in {proj_path.name}; nothing to sync")
         return
     catalog = load_catalog()
     agent = project.get("agent", "kilo")
@@ -1556,8 +1564,8 @@ def cmd_add(args):
         return
     catalog = load_catalog()
     skill = find_skill(catalog, args.name)
-    project, _ = ensure_project_skills(args.agent or "kilo", "project", [args.name])
-    print(f"added '{args.name}' to {PROJECT_FILE}")
+    project, project_path = ensure_project_skills(args.agent or "kilo", "project", [args.name])
+    print(f"added '{args.name}' to {project_path.name}")
     agent = project.get("agent", "kilo")
     check_agent_support(skill, agent)
     root = target_dir_for(agent, project.get("scope", "project"))
@@ -1578,8 +1586,8 @@ def cmd_add(args):
 
 def build_parser():
     parser = argparse.ArgumentParser(
-        prog="foxdim-skills",
-        description="FOXDIM Agent Skill Manager - install catalog skills and manage two-tier AGENTS.md onboarding.",
+        prog="agent-skill-manager",
+        description="Agent Skill Manager - install catalog skills and manage two-tier AGENTS.md onboarding.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -1599,7 +1607,7 @@ def build_parser():
         p.add_argument(
             "--project",
             action="store_true",
-            help="use agent/scope from foxdim.project.json",
+            help="use agent/scope from skills.project.json",
         )
         p.add_argument(
             "--path",
@@ -1692,17 +1700,17 @@ def build_parser():
     p.add_argument("--remove", action="store_true", help="remove Skill Manager Controller from AGENTS.md")
     p.add_argument("--all", action="store_true", help="with --remove, also remove Agent Workflow from AGENTS.md")
     p.add_argument("--yes", action="store_true", help="non-interactive: install Controller + Workflow")
-    p.add_argument("--skill", action="append", default=[], help="pin project skill in foxdim.project.json (repeatable)")
+    p.add_argument("--skill", action="append", default=[], help="pin project skill in skills.project.json (repeatable)")
     p.set_defaults(func=cmd_init)
 
-    p = sub.add_parser("sync", help="install/update all skills listed in foxdim.project.json")
+    p = sub.add_parser("sync", help="install/update all skills listed in skills.project.json")
     p.add_argument("--plan", action="store_true", help="show dependency plans without running")
     p.add_argument("--no-deps", action="store_true", help="skip dependency setup")
     p.add_argument("--yes", action="store_true", help="auto-approve dependency steps")
     p.add_argument("--force", action="store_true", help="replace existing directories")
     p.set_defaults(func=cmd_sync)
 
-    p = sub.add_parser("add", help="add a skill to foxdim.project.json and install it")
+    p = sub.add_parser("add", help="add a skill to skills.project.json and install it")
     p.add_argument("name")
     p.add_argument("--agent", choices=sorted(AGENT_TARGETS), default=None)
     p.add_argument("--commit", default=None, help="pin checkout to a specific commit SHA")

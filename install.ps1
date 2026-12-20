@@ -1,12 +1,12 @@
 <#
-FOXDIM Agent Skill Manager - bootstrap installer (Windows).
+Agent Skill Manager - bootstrap installer (Windows).
 
 Usage:
   # Local install (Kilo, global)
   powershell -ExecutionPolicy Bypass -File install.ps1
 
   # Release-pinned one-liner (recommended)
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.ps1))) -Tag v2.0.2
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.ps1))) -Tag v2.1.0
 
   # Install + initialize current project
   powershell -ExecutionPolicy Bypass -File install.ps1 -Init -Skill astra-html-design -Yes
@@ -45,14 +45,9 @@ if (-not $Dest) {
         default    { Join-Path $HOME ".agents/skills" }
     }
     $Dest = Join-Path $skillsRoot "agent-skill-manager"
-    $legacyDest = Join-Path $skillsRoot "foxdim-skill-manager"
-    if ((-not (Test-Path $Dest)) -and (Test-Path (Join-Path $legacyDest ".git"))) {
-        Write-Host "migrating legacy directory $legacyDest -> $Dest"
-        Move-Item -LiteralPath $legacyDest -Destination $Dest
-    }
 }
 
-$script = Join-Path $Dest "scripts/foxdim_skills.py"
+$script = Join-Path $Dest "scripts/skill_manager.py"
 $ref = if ($Tag) { $Tag } else { $Branch }
 
 if (Test-Path (Join-Path $Dest ".git")) {

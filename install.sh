@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# FOXDIM Agent Skill Manager - bootstrap installer (macOS/Linux).
+# Agent Skill Manager - bootstrap installer (macOS/Linux).
 #
 # Usage:
 #   ./install.sh                                  # install for Kilo (global)
 #   ./install.sh --agent claude                   # install for Claude Code
 #   ./install.sh --agent codex                    # install for OpenAI Codex
-#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
+#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.sh | bash -s -- --tag v2.1.0
 set -euo pipefail
 
 AGENT="kilo"
-REPO="${FOXDIM_SKILLS_REPO:-https://github.com/Foxdim/agent-skill-manager.git}"
+REPO="${AGENT_SKILL_MANAGER_REPO:-https://github.com/Foxdim/agent-skill-manager.git}"
 BRANCH="main"
 TAG=""
 DEST=""
@@ -45,14 +45,9 @@ if [[ -z "$DEST" ]]; then
     *) SKILLS_ROOT="$HOME/.agents/skills" ;;
   esac
   DEST="$SKILLS_ROOT/agent-skill-manager"
-  LEGACY_DEST="$SKILLS_ROOT/foxdim-skill-manager"
-  if [[ ! -e "$DEST" && -d "$LEGACY_DEST/.git" ]]; then
-    echo "migrating legacy directory $LEGACY_DEST -> $DEST"
-    mv "$LEGACY_DEST" "$DEST"
-  fi
 fi
 
-SCRIPT="$DEST/scripts/foxdim_skills.py"
+SCRIPT="$DEST/scripts/skill_manager.py"
 REF="${TAG:-$BRANCH}"
 
 if [[ -d "$DEST/.git" ]]; then

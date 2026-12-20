@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CLI = REPO_ROOT / "scripts" / "foxdim_skills.py"
+CLI = REPO_ROOT / "scripts" / "skill_manager.py"
 
 
 def remove_tree(path):
@@ -20,9 +20,9 @@ def remove_tree(path):
     shutil.rmtree(path, onerror=on_error)
 
 
-class FoxdimSkillsCLITests(unittest.TestCase):
+class SkillManagerCLITests(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="foxdim-skills-test-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="skill-manager-test-"))
 
     def tearDown(self):
         if self.tmp.exists():
@@ -31,9 +31,9 @@ class FoxdimSkillsCLITests(unittest.TestCase):
     def run_cli(self, *args, cwd=None, catalog=None):
         env = os.environ.copy()
         if catalog is not None:
-            env["FOXDIM_SKILLS_CATALOG"] = str(catalog)
+            env["AGENT_SKILL_MANAGER_CATALOG"] = str(catalog)
         else:
-            env.pop("FOXDIM_SKILLS_CATALOG", None)
+            env.pop("AGENT_SKILL_MANAGER_CATALOG", None)
         return subprocess.run(
             [sys.executable, str(CLI), *args],
             cwd=str(cwd or self.tmp),
@@ -269,6 +269,42 @@ class FoxdimSkillsCLITests(unittest.TestCase):
         )
         self.assertEqual(r_inst.returncode, 0, msg=r_inst.stderr)
         self.assertEqual(self.git(skills_dir / "sha256-skill", "rev-parse", "HEAD"), full_sha256)
+
+    def test_strict_requires_catalog_commit_pin_and_project_file(self):
+        unpinned_catalog = self.tmp / "unpinned-catalog.json"
+        unpinned_catalog.write_text(
+            json.dumps(
+                {
+                    "schemaVersion": 1,
+                    "skills": [
+                        {
+                            "name": "unpinned-skill",
+                            "repo": "https://github.com/example/unpinned-skill.git",
+                            "branch": "main",
+                            "version": "1.0.0",
+                            "summary": "Missing commit pin.",
+                            "keywords": ["ui"],
+                            "install": {"verify": "SKILL.md", "targets": ["kilo"]},
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        r_strict_fail = self.run_cli("check", "--strict", cwd=REPO_ROOT, catalog=unpinned_catalog)
+        self.assertNotEqual(r_strict_fail.returncode, 0)
+        self.assertIn("missing required pinned 'commit' SHA", r_strict_fail.stderr)
+
+        proj = self.tmp / "proj-new"
+        proj.mkdir()
+        r_new = self.run_cli("init", "--yes", "--skill", "astra-html-design", cwd=proj)
+        self.assertEqual(r_new.returncode, 0, msg=r_new.stderr)
+        self.assertTrue((proj / "skills.project.json").exists())
+        self.assertIn("scripts/skill_manager.py", (proj / "AGENTS.md").read_text(encoding="utf-8").replace("\\", "/"))
+        st = json.loads(self.run_cli("status", "--json", cwd=proj).stdout)
+        self.assertTrue(st["projectFileExists"])
+        self.assertEqual(Path(st["projectFile"]).name, "skills.project.json")
+        self.assertEqual(st["projectSkills"], ["astra-html-design"])
 
 
 if __name__ == "__main__":

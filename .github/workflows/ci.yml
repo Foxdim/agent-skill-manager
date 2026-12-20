@@ -22,10 +22,10 @@ jobs:
           python-version: "3.11"
 
       - name: Compile CLI
-        run: python -m py_compile scripts/foxdim_skills.py
+        run: python -m py_compile scripts/skill_manager.py
 
       - name: Strict catalog & template validation
-        run: python scripts/foxdim_skills.py check --strict
+        run: python scripts/skill_manager.py check --strict
 
       - name: Check install.sh syntax (Linux)
         if: runner.os == 'Linux'

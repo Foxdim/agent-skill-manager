@@ -1,7 +1,7 @@
 {
   "name": "skill-name-here",
   "title": "Human Readable Title",
-  "repo": "https://github.com/Foxdim/<repo>.git",
+  "repo": "https://github.com/<owner>/<repo>.git",
   "branch": "main",
   "commit": "0123456789abcdef",
   "version": "1.0.0",

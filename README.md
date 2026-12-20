@@ -18,13 +18,13 @@ Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI c
 
 ```bash
 # 1. Install the manager globally (release-pinned)
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.sh | bash -s -- --tag v2.1.0
 
 # 2. Initialize your project (adds Controller to AGENTS.md + optional WORKING PROTOCOL)
-python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py init
+python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py init
 
 # 3. Install or inspect skills
-python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py install astra-html-design
+python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py install astra-html-design
 ```
 
 *(Windows PowerShell one-liner below under [Installation](#1-installation).)*
@@ -35,7 +35,7 @@ python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py install ast
 
 Once installed into your agent's global skill folder, `agent-skill-manager` manages two layers inside a project's `AGENTS.md`:
 
-1. **Tier 1 — Skill Manager Controller (`<!-- agent-skill-manager:start -->`, prepended at the very top of `AGENTS.md`):** Instructs the agent to check installed skills and search `catalog/skills.json` before non-trivial tasks, and to route all skill operations (`install`, `update`, `deps`, `remove`) through the CLI.
+1. **Tier 1 — Skill Manager Controller (`<!-- agent-skill-manager:start -->`, prepended at the very top of `AGENTS.md`):** Uses a **zero-overhead fast path** (skips CLI calls for Q&A, single-file edits, routine bug fixes, refactors, tests, git/CLI tasks, and skills already visible in `<available_skills>`), searches `catalog/skills.json` at most once when starting an uncovered specialized domain, and routes all skill operations (`install`, `update`, `deps`, `remove`) through the CLI.
 2. **Tier 2 — Working Protocol (`<!-- agent-workflow:start -->`, optional built-in tier):** Adds `.agent-docs/` project memory (`PROJECT.md` & `CHANGE.md`), pattern reuse rules, safety constraints, and build/lint/test verification before replying.
 
 > **Claude Code support:** Claude Code reads `CLAUDE.md` instead of `AGENTS.md`. Running `init --agent claude` (or running `init` in any repo that already has `CLAUDE.md` or `.claude/`) automatically adds `@AGENTS.md` to `CLAUDE.md` so both tiers load in Claude Code.
@@ -56,13 +56,13 @@ Custom directories work anywhere with `--path <dir>`.
 
 ## 1. Installation
 
-Pinning to a release tag (`v2.0.2`) is recommended over piping `main`.
+Pinning to a release tag (`v2.1.0`) is recommended over piping `main`.
 
 **Windows (PowerShell):**
 
 ```powershell
 # Release-pinned one-liner
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.ps1))) -Tag v2.0.2
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.ps1))) -Tag v2.1.0
 
 # From a local checkout (e.g. for Claude Code or Codex)
 powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
 
 ```bash
 # Release-pinned one-liner
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.sh | bash -s -- --tag v2.1.0
 
 # From a local checkout
 ./install.sh --agent codex
@@ -81,8 +81,8 @@ curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/i
 **Manual Git clone:**
 
 ```bash
-git clone --branch v2.0.2 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
-python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py check --strict
+git clone --branch v2.1.0 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
+python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py check --strict
 ```
 
 ---
@@ -93,13 +93,13 @@ Because `SKILL.md` files become agent instructions (a prompt-injection surface),
 
 ```bash
 # Preview incoming commits and SKILL.md / skill.deps.json diffs without applying
-python scripts/foxdim_skills.py update --all --dry-run
+python scripts/skill_manager.py update --all --dry-run
 
 # Interactive review & apply (or pass --yes after reviewing --dry-run output)
-python scripts/foxdim_skills.py update astra-html-design
+python scripts/skill_manager.py update astra-html-design
 
 # Pin an installed skill to an audited commit SHA (or --unpin later)
-python scripts/foxdim_skills.py install astra-html-design --commit <sha>
+python scripts/skill_manager.py install astra-html-design --commit <sha>
 ```
 
 To update the manager itself, re-run `install.ps1` / `install.sh` with `-Tag <new-tag>` (or without `-Tag` to track `main`).
@@ -115,7 +115,7 @@ Open a project in your agent (or type `agent-skill-manager install` / `skill man
 1. **Step 1 (`AGENTS.md` Controller):** Asks whether to create/update `AGENTS.md` with the **Skill Manager Controller** at the very top (preserving existing rules). Declining saves `{"declined": true}` in `.agents/skill-manager.json` so it does not ask again.
 2. **Step 2 (`WORKING PROTOCOL`):** Explains the built-in **Agent Workflow** tier and asks whether to append it to `AGENTS.md`.
 3. **Dependencies (`skill.deps.json`):** When a skill needs a Python `.venv`, `pip`/`npm` packages, or Playwright browsers, the agent prints the plan (`deps <name> --dry-run`) and asks for your approval before running `deps <name> --yes`.
-4. **Agent Manager worktrees:** Worktrees inherit `AGENTS.md` (and `CLAUDE.md`). If `foxdim.project.json` pins project skills (`add <name>`), run `sync` inside the worktree to install them there too.
+4. **Agent Manager worktrees:** Worktrees inherit `AGENTS.md` (and `CLAUDE.md`). If `skills.project.json` pins project skills (`add <name>`), run `sync` inside the worktree to install them there too.
 
 You can also toggle Tier 2 independently (`agent-workflow install` / `agent-workflow remove`) or remove the setup (`agent-skill-manager remove`).
 
@@ -133,7 +133,7 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 **Security boundary:** Commands run as argv arrays without shell string interpolation, and `postInstall` entrypoints are limited to `{python}`, `python`, `pip`, `npm`, `npx`, and `git`. Note that **`pip`, `npm`, `npx`, and `git` can still execute arbitrary package or postinstall code** — the executable list is only a structural guardrail. Your actual protection is:
 1. Inspecting the printed command plan before confirming (`--dry-run` / interactive prompt),
 2. Reviewing `update --dry-run` diffs on `SKILL.md` and `skill.deps.json`, and
-3. Pinning audited commits via `"commit"` in `catalog/skills.json` or `--commit <sha>`.
+3. Pinning audited commits via `"commit"` in `catalog/skills.json` (enforced by `check --strict` in CI) or `--commit <sha>`.
 
 ---
 
@@ -147,12 +147,12 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 | `list [--json]` / `search <query> [--json]` | Browse or search `catalog/skills.json` |
 | `info <name>` | Print full catalog JSON entry |
 | `install <name>` | Clone skill & run dependency flow (`--commit <sha>`, `--no-deps`, `--yes`, `--force`) |
-| `add <name>` / `sync` | Pin skill in `foxdim.project.json` / sync all project-pinned skills |
+| `add <name>` / `sync` | Pin skill in `skills.project.json` / sync all project-pinned skills |
 | `update [name] [--all]` | Fetch, show `SKILL.md`/`skill.deps.json` diff, and update (`--dry-run`, `--commit`, `--unpin`, `--yes`) |
 | `deps [name] [--project]` | Preview (`--dry-run`), install, or repair `skill.deps.json` dependencies |
 | `doctor [name] [--project] [--json]` | Verify binaries, venv, packages, and post-install checks (exit 1 on issues) |
 | `installed [--json]` / `remove <name>` | List or remove installed skills |
-| `check [--strict]` | Validate catalog schema, templates, and target paths |
+| `check [--strict]` | Validate catalog schema, required commit pins, templates, and target paths |
 
 ---
 
@@ -169,10 +169,10 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 We welcome high-signal skills! You can either open a **[Skill Proposal Issue](../../issues/new?template=skill-proposal.yml)** or submit a PR:
 
 1. Ensure the skill repository has a root `SKILL.md` (and optional `skill.deps.json`).
-2. Add an entry to [`catalog/skills.json`](catalog/skills.json) following [`catalog/_template.json`](catalog/_template.json) (pinning an audited `"commit"` SHA is recommended).
+2. Add an entry to [`catalog/skills.json`](catalog/skills.json) following [`catalog/_template.json`](catalog/_template.json) with an audited `"commit"` SHA (`check --strict` requires a pinned commit SHA for every catalog entry).
 3. Run validation and smoke tests locally (also enforced by GitHub Actions CI):
    ```bash
-   python scripts/foxdim_skills.py check --strict
+   python scripts/skill_manager.py check --strict
    python -m unittest discover -s tests -v
    ```
 
