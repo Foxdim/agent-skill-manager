@@ -6,7 +6,7 @@ Usage:
   powershell -ExecutionPolicy Bypass -File install.ps1
 
   # Release-pinned one-liner (recommended)
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.ps1))) -Tag v2.0.1
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.ps1))) -Tag v2.0.2
 
   # Install + initialize current project
   powershell -ExecutionPolicy Bypass -File install.ps1 -Init -Skill astra-html-design -Yes

@@ -2,7 +2,7 @@
 name: agent-skill-manager
 description: "FOXDIM Agent Skill Manager and two-tier AGENTS.md onboarding controller (with built-in Agent Workflow). Load on the FIRST turn of every new session (unless AGENTS.md containing '<!-- agent-skill-manager:start -->' or '<!-- foxdim-skills:start -->' is already loaded in context), whenever the user runs 'agent-skill-manager install', 'agent skill manager install', 'skill manager install', 'agent-skill-manager remove', 'skill manager remove', 'agent-workflow install', or 'agent-workflow remove', AND whenever the user asks to browse/search/install/update/remove skills or a non-trivial task could match a catalog skill."
 metadata:
-  version: "2.0.1"
+  version: "2.0.2"
 ---
 
 # FOXDIM AGENT SKILL MANAGER

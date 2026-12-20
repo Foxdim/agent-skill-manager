@@ -5,7 +5,7 @@
   "branch": "main",
   "commit": "0123456789abcdef",
   "version": "1.0.0",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "category": "category-here",
   "summary": "One-line English description of what this skill does and when an agent should use it.",
   "keywords": ["keyword1", "keyword2"],

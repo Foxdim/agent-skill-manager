@@ -3,7 +3,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/AGENT-SKILL%20MANAGER-7C5CFC?style=for-the-badge&logo=github&logoColor=white" />
   <img src="https://img.shields.io/badge/PYTHON-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/LICENSE-MIT-blue?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/LICENSE-Apache%202.0-blue?style=for-the-badge" />
 </p>
 
 Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI coding agents (Kilo, Codex, Claude Code, OpenClaw, Hermes). Python 3 stdlib only.
@@ -18,7 +18,7 @@ Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI c
 
 ```bash
 # 1. Install the manager globally (release-pinned)
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.sh | bash -s -- --tag v2.0.1
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
 
 # 2. Initialize your project (adds Controller to AGENTS.md + optional WORKING PROTOCOL)
 python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py init
@@ -56,13 +56,13 @@ Custom directories work anywhere with `--path <dir>`.
 
 ## 1. Installation
 
-Pinning to a release tag (`v2.0.1`) is recommended over piping `main`.
+Pinning to a release tag (`v2.0.2`) is recommended over piping `main`.
 
 **Windows (PowerShell):**
 
 ```powershell
 # Release-pinned one-liner
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.ps1))) -Tag v2.0.1
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.ps1))) -Tag v2.0.2
 
 # From a local checkout (e.g. for Claude Code or Codex)
 powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
 
 ```bash
 # Release-pinned one-liner
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.sh | bash -s -- --tag v2.0.1
+curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
 
 # From a local checkout
 ./install.sh --agent codex
@@ -81,7 +81,7 @@ curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/i
 **Manual Git clone:**
 
 ```bash
-git clone --branch v2.0.1 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
+git clone --branch v2.0.2 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
 python ~/.agents/skills/agent-skill-manager/scripts/foxdim_skills.py check --strict
 ```
 
@@ -180,4 +180,4 @@ We welcome high-signal skills! You can either open a **[Skill Proposal Issue](..
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Developed by **[FOXDIM](https://www.foxdim.com)**.
+Apache-2.0 — see [LICENSE](LICENSE). Developed by **[FOXDIM](https://www.foxdim.com)**.

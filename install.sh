@@ -5,7 +5,7 @@
 #   ./install.sh                                  # install for Kilo (global)
 #   ./install.sh --agent claude                   # install for Claude Code
 #   ./install.sh --agent codex                    # install for OpenAI Codex
-#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.1/install.sh | bash -s -- --tag v2.0.1
+#   curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.0.2/install.sh | bash -s -- --tag v2.0.2
 set -euo pipefail
 
 AGENT="kilo"
