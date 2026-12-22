@@ -3,8 +3,9 @@
 <p align="center">
   <img src="https://img.shields.io/badge/AGENT-SKILL%20MANAGER-7C5CFC?style=for-the-badge&logo=github&logoColor=white" />
   <img src="https://img.shields.io/badge/PYTHON-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-  <img src="https://img.shields.io/badge/LICENSE-MITNC--1.0-red?style=for-the-badge" />
 </p>
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 
 Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI coding agents (Kilo, Codex, Claude Code, OpenClaw, Hermes). Python 3 stdlib only.
 
