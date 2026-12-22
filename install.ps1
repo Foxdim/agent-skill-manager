@@ -6,7 +6,7 @@ Usage:
   powershell -ExecutionPolicy Bypass -File install.ps1
 
   # Release-pinned one-liner (recommended)
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.ps1))) -Tag v2.1.0
+  ./install.ps1 -Tag <reviewed-tag>
 
   # Install + initialize current project
   powershell -ExecutionPolicy Bypass -File install.ps1 -Init -Skill astra-html-design -Yes
@@ -29,12 +29,16 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     Write-Error "git is required but was not found in PATH"
     exit 1
 }
-$python = Get-Command python -ErrorAction SilentlyContinue
+$python = Get-Command python3 -ErrorAction SilentlyContinue
+if (-not $python) { $python = Get-Command python -ErrorAction SilentlyContinue }
 if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
 if (-not $python) {
     Write-Error "Python 3 is required but was not found in PATH"
     exit 1
 }
+
+& $python.Source -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'
+if ($LASTEXITCODE -ne 0) { throw 'Python 3.10+ required' }
 
 if (-not $Dest) {
     $skillsRoot = switch ($Agent) {
@@ -51,13 +55,21 @@ $script = Join-Path $Dest "scripts/skill_manager.py"
 $ref = if ($Tag) { $Tag } else { $Branch }
 
 if (Test-Path (Join-Path $Dest ".git")) {
+    $origin = git -C $Dest config --get remote.origin.url
+    if ($LASTEXITCODE -ne 0 -or $origin -ne $Repo) { throw "Unexpected origin in $Dest" }
+    $changes = git -C $Dest status --porcelain
+    if ($LASTEXITCODE -ne 0 -or $changes) { throw "Preserve local changes in $Dest first" }
     Write-Host "updating existing install at $Dest ($ref)"
     if ($Tag) {
         git -C $Dest fetch --tags origin
-        git -C $Dest checkout $Tag
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        git -C $Dest checkout --detach "refs/tags/$Tag"
     } else {
+        git -C $Dest fetch origin "refs/heads/${Branch}:refs/remotes/origin/$Branch"
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         git -C $Dest checkout $Branch
-        git -C $Dest pull --ff-only
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        git -C $Dest merge --ff-only "origin/$Branch"
     }
 } else {
     if (Test-Path $Dest) {
@@ -69,8 +81,13 @@ if (Test-Path (Join-Path $Dest ".git")) {
     git clone --depth 1 --branch $ref $Repo $Dest
 }
 
-& $python.Source $script check
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $python.Source $script check --strict
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+if ($Agent -in @('kilo', 'claude')) {
+    & $python.Source $script commands --agent $Agent --scope global
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 
 if ($Init) {
     $initArgs = @($script, "init", "--agent", $Agent)
@@ -80,7 +97,7 @@ if ($Init) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     if ($Skill.Count -gt 0) {
-        $syncArgs = @($script, "sync")
+        $syncArgs = @($script, "sync", "--no-deps")
         if ($Yes) { $syncArgs += "--yes" }
         & $python.Source @syncArgs
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -91,4 +108,4 @@ Write-Host ""
 Write-Host "done. manager installed at: $Dest"
 Write-Host "next steps:"
 Write-Host "  python `"$script`" list"
-Write-Host "  python `"$script`" init"
+Write-Host "  /skill-manager-init (Kilo / Claude Code) or python `"$script`" init"

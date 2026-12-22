@@ -16,18 +16,24 @@ Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI c
 
 ## Quick Start
 
+After bootstrap, start with **`/skill-manager-init`** in Kilo or Claude Code. **`/skill-manager-update`** previews a manager update. Use `/skill-manager-update instructions` for managed blocks or `/skill-manager-update NAME` (or `all`) for installed skills. Nothing is applied without a separate approval. Other hosts can use the Python commands below.
+
 ```bash
-# 1. Install the manager globally (release-pinned)
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.sh | bash -s -- --tag v2.1.0
+# From this checkout (Python 3.10+ and Git). Use python or py on Windows.
+manager="$PWD/scripts/skill_manager.py"
+python3 "$manager" check --strict
 
-# 2. Initialize your project (adds Controller to AGENTS.md + optional WORKING PROTOCOL)
-python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py init
+# Set project to the existing directory you intend to manage
+project=/absolute/path/to/project
+python3 "$manager" --project-root "$project" init --controller --skill astra-html-design
+python3 "$manager" --project-root "$project" sync --plan
+python3 "$manager" --project-root "$project" sync --no-deps
 
-# 3. Install or inspect skills
-python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py install astra-html-design
+# Check in skills.project.json and skills.lock.json, not downloaded checkouts.
+python3 "$manager" --project-root "$project" doctor --project
 ```
 
-*(Windows PowerShell one-liner below under [Installation](#1-installation).)*
+This page describes the 3.0 source tree. The older pinned 2.1.0 release **does not** include these commands or safety changes. Do not use an unpublished tag. For agent discovery, place the complete reviewed tree, including `scripts/manager/`, in the agent's global `agent-skill-manager` directory.
 
 ---
 
@@ -35,7 +41,7 @@ python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py install ast
 
 Once installed into your agent's global skill folder, `agent-skill-manager` manages two layers inside a project's `AGENTS.md`:
 
-1. **Tier 1 — Skill Manager Controller (`<!-- agent-skill-manager:start -->`, prepended at the very top of `AGENTS.md`):** Uses a **zero-overhead fast path** (skips CLI calls for Q&A, single-file edits, routine bug fixes, refactors, tests, git/CLI tasks, and skills already visible in `<available_skills>`), searches `catalog/skills.json` at most once when starting an uncovered specialized domain, and routes all skill operations (`install`, `update`, `deps`, `remove`) through the CLI.
+1. **Tier 1 — Skill Manager Controller:** Keeps routine questions and edits on the fast path. A specialized task can require a skill even for one file. Prefer installed skills and use the router only for ambiguity or uncovered domains. Selection is guidance to the host agent, not an always-running hook.
 2. **Tier 2 — Working Protocol (`<!-- agent-workflow:start -->`, optional built-in tier):** Adds `.agent-docs/` project memory (`PROJECT.md` & `CHANGE.md`), pattern reuse rules, safety constraints, and build/lint/test verification before replying.
 
 > **Claude Code support:** Claude Code reads `CLAUDE.md` instead of `AGENTS.md`. Running `init --agent claude` (or running `init` in any repo that already has `CLAUDE.md` or `.claude/`) automatically adds `@AGENTS.md` to `CLAUDE.md` so both tiers load in Claude Code.
@@ -56,70 +62,115 @@ Custom directories work anywhere with `--path <dir>`.
 
 ## 1. Installation
 
-Pinning to a release tag (`v2.1.0`) is recommended over piping `main`.
+Use a reviewed revision. The installers clone from the configured remote, not uncommitted local changes. They require Git and Python 3.10+. `--init` targets the selected project; dependencies require separate approval. Kilo and Claude bootstrap automatically register the two global command prompts. For a reviewed source checkout, `python3 "$manager" commands --agent kilo --scope project --project-root "$project"` registers them only in that project. Global targets are `$XDG_CONFIG_HOME/kilo/command/` (default `~/.config/kilo/command/`) and `~/.claude/commands/`; project targets are `.kilo/command/` and `.claude/commands/`. Prompts embed the chosen manager path: regenerate after moving it. Custom commands without the managed marker are not overwritten. Reload the host to rediscover commands if necessary.
 
 **Windows (PowerShell):**
 
 ```powershell
-# Release-pinned one-liner
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.ps1))) -Tag v2.1.0
-
-# From a local checkout (e.g. for Claude Code or Codex)
-powershell -ExecutionPolicy Bypass -File install.ps1 -Agent claude
+./install.ps1 -Agent claude -Tag <reviewed-tag>
 ```
 
 **macOS / Linux:**
 
 ```bash
-# Release-pinned one-liner
-curl -fsSL https://raw.githubusercontent.com/Foxdim/agent-skill-manager/v2.1.0/install.sh | bash -s -- --tag v2.1.0
-
-# From a local checkout
-./install.sh --agent codex
+./install.sh --agent codex --tag <reviewed-tag>
 ```
 
 **Manual Git clone:**
 
 ```bash
-git clone --branch v2.1.0 https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
-python ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py check --strict
+git clone --branch <reviewed-tag> https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
+python3 ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py check --strict
 ```
 
 ---
 
 ## 2. Updating & Supply-Chain Review
 
+`self-update --dry-run` compares a clean standalone manager checkout with its HTTPS or local Git origin in a temporary directory. It targets `main` unless `--branch NAME` is given, including when installed from a tag. Review the switch and full diff. `self-update --expect-commit FULL_SHA --yes` only fast-forwards to that revision. Repeat any branch override. Re-run `check --strict` and `commands` with the original agent/scope. Preview `init --refresh --dry-run` separately before approving `init --refresh`. This preserves unrelated content and does not install missing tiers. Existing installations using older releases must first upgrade to a reviewed release containing these commands.
+
 Because `SKILL.md` files become agent instructions (a prompt-injection surface), `update` **fetches first and prints the incoming `SKILL.md`, `skill.deps.json`, and `scripts/` diff before modifying your checkout**:
 
 ```bash
 # Preview incoming commits and SKILL.md / skill.deps.json diffs without applying
-python scripts/skill_manager.py update --all --dry-run
+python3 "$manager" update --project --all --dry-run
 
-# Interactive review & apply (or pass --yes after reviewing --dry-run output)
-python scripts/skill_manager.py update astra-html-design
+# After review, bind approval to the full target SHA printed by the preview
+python3 "$manager" update astra-html-design --project --expect-commit <full-sha> --yes
 
 # Pin an installed skill to an audited commit SHA (or --unpin later)
-python scripts/skill_manager.py install astra-html-design --commit <sha>
+python3 "$manager" add astra-html-design --commit <sha> --no-deps
 ```
 
-To update the manager itself, re-run `install.ps1` / `install.sh` with `-Tag <new-tag>` (or without `-Tag` to track `main`).
+`update --yes` only approves the revision. Review `deps <name> --project --dry-run` separately, then run `deps <name> --project --yes` only after approval. `update --unpin` follows the branch on future updates; `sync` still reproduces the recorded revision. `rollback <name> --project --dry-run` previews a one-step return to the previous managed commit. Rollback does not undo packages or other side effects. Re-run the installer at a reviewed tag to update the manager itself, then `init --refresh` to update existing managed instruction blocks.
 
 ---
 
 ## 3. Starting & Activating Skills in a Project
 
-### Chat or First-Turn Onboarding
+### Explicit Onboarding
 
-Open a project in your agent (or type `agent-skill-manager install` / `skill manager install` in chat):
+Run `/skill-manager-init` in chat. Starting a conversation does not trigger onboarding:
 
 1. **Step 1 (`AGENTS.md` Controller):** Asks whether to create/update `AGENTS.md` with the **Skill Manager Controller** at the very top (preserving existing rules). Declining saves `{"declined": true}` in `.agents/skill-manager.json` so it does not ask again.
 2. **Step 2 (`WORKING PROTOCOL`):** Explains the built-in **Agent Workflow** tier and asks whether to append it to `AGENTS.md`.
 3. **Dependencies (`skill.deps.json`):** When a skill needs a Python `.venv`, `pip`/`npm` packages, or Playwright browsers, the agent prints the plan (`deps <name> --dry-run`) and asks for your approval before running `deps <name> --yes`.
-4. **Agent Manager worktrees:** Worktrees inherit `AGENTS.md` (and `CLAUDE.md`). If `skills.project.json` pins project skills (`add <name>`), run `sync` inside the worktree to install them there too.
+4. **Agent Manager worktrees:** Commit the instruction and project files for other worktrees to inherit them. Preview `sync --plan` there, then run `sync --frozen --no-deps` against a reviewed lock.
 
 You can also toggle Tier 2 independently (`agent-workflow install` / `agent-workflow remove`) or remove the setup (`agent-skill-manager remove`).
 
+### Project Roots, Locks and Profiles
+
+The nearest Git repository or worktree root takes precedence over nested instruction files. Outside Git the manager checks for project settings, memory/state, `.kilo` or `AGENTS.md`, then common package manifests. `status --json` reports `projectRoot`, `instructionsFile`, `memoryDirectory` and `memoryReady`. In an unmarked directory the CLI cannot infer a parent: use `--project-root PATH` to specify the actual root instead of the CLI working directory. The slash commands must confirm an ambiguous root before writing. `workflow install` and `init --workflow` initialize missing `.agent-docs/PROJECT.md` and `CHANGE.md` at that root without replacing notes. Controller-only setup does not opt into memory. Nested files are not automatically moved or removed.
+
+`--path` is an explicit skills directory, not a project root. `--project` selects the project configuration instead of global skills for commands such as `update`, `remove`, `doctor`, `scan` and `deps`.
+
+- `add NAME --no-deps` writes project intent and records an exact full Git revision after a successful installation. Existing name-only projects can run `lock` on their clean managed checkouts or `sync --plan` followed by `sync --no-deps` to create the first lock. Review the resulting lock before sharing.
+- `sync --plan` may contact Git remotes and use temporary checkouts. It never installs, writes the project, changes installed Git metadata, or runs dependency steps. `sync --frozen` checks lock membership, source and revision; it never rewrites the lock. Changing an existing revision requires review. `sync` is not a pruning command.
+- `add NAME --profile web --agent claude --no-deps` creates an independent named configuration and lock under `profiles.web`. Use `--profile web` on subsequent commands. Profiles targeting the same agent and scope share a physical installation; they do not isolate environments. For isolation use separate worktrees. Keep the base project as the default without `--profile`.
+- `remove` rejects unmanaged and redirected directories. Dirty managed checkouts (including ignored files) require `--force`, which discards local changes; it cannot bypass ownership checks. `remove NAME --project` also removes the selected project's intent and lock entry. A project with global scope cannot initiate a global removal; use an explicit global target and edit project intent separately.
+
+### Local Routing
+
+```bash
+python3 "$manager" scan --json
+python3 "$manager" recommend "Laravel admin dashboard tasarla" --json
+python3 "$manager" explain astra-html-design "Laravel admin dashboard tasarla"
+python3 "$manager" conflicts
+python3 "$manager" list --catalog /path/to/extra.json
+```
+
+Routing uses local metadata and never installs or executes a candidate. Each catalog entry may declare `domains`, `intents`, `frameworks`, `priority`, `role` (`primary` or `supporting`), `conflicts`, and `compatibleWith`. Use `--project` with a project `routing` object containing `prefer`, `exclude`, and `frameworks` string lists. `AGENT_SKILL_MANAGER_CATALOG` replaces the default catalog; repeated `--catalog PATH` merges additional trusted local catalogs. Duplicate names are rejected. Catalog sources and untrusted project files must be reviewed before use.
+
 ---
+
+## Optional Integrations
+
+**[VibeSkills 4.1.2](https://github.com/foryourhealth111-pixel/Vibe-Skills/releases/tag/v4.1.2)** is a separate runtime, not a bundle imported into the default router. Its [Apache-2.0 license](https://github.com/foryourhealth111-pixel/Vibe-Skills/blob/v4.1.2/LICENSE) does not replace [third-party terms](https://github.com/foryourhealth111-pixel/Vibe-Skills/blob/v4.1.2/THIRD_PARTY_LICENSES.md). The adapter pins the public ZIP and both notices by SHA-256, preserves notices, and uses the upstream Python installer, not a Git checkout. No Vibe code is bundled here.
+
+```bash
+python3 "$manager" vibe verify                     # network; no execution or installation
+python3 "$manager" vibe install --dry-run          # offline; inspect target and installer argv
+# Only after approving the external installer:
+python3 "$manager" vibe install --yes
+python3 "$manager" vibe status                     # local receipt and file hashes only
+python3 "$manager" --project-root "$project" vibe run "original task" --dry-run
+```
+
+Repeat `vibe run` with `--yes` **instead of** `--dry-run` only for an explicitly approved launch. It forwards the prompt unchanged to `canonical-entry` with the selected project as artifact root. Arguments can be visible to local processes: do not pass secrets. Use the same `--scope project`, `--agent` or `--path` throughout if not using global Kilo skills. The local receipt detects drift, not authorship or task success. Follow the installed Vibe skill for approval boundaries, re-entry, verification and cleanup. Do not treat launch as delivery. The upstream receipt owns the installation; use the [upstream lifecycle](https://github.com/foryourhealth111-pixel/Vibe-Skills/blob/v4.1.2/docs/install/README.en.md) for updates, not Git `sync`, `update` or `remove`.
+
+**[Borghei Claude-Skills](https://github.com/borghei/Claude-Skills/blob/8af464db1719d78007b18bb60079f805ab857739/LICENSE)** (Amin Borghei) is **MIT + Commons Clause**, not plain MIT. The terms restrict selling the software, including paid products or services deriving substantial value from it. Preserve the full notice and attribution. It is excluded from default recommendations and installs. Search downloads only the digest-pinned registry (411 entries); select by exact path to disambiguate duplicate names. Review terms and the individual source before use.
+
+```bash
+python3 "$manager" borghei search code-reviewer
+python3 "$manager" borghei select engineering/code-reviewer
+# Only if the license is acceptable for the intended use:
+python3 "$manager" borghei select engineering/code-reviewer --accept-commons-clause
+python3 "$manager" info code-reviewer --catalog ./borghei-code-reviewer.json
+python3 "$manager" add code-reviewer --catalog ./borghei-code-reviewer.json --no-deps
+```
+
+Selection writes only a new catalog at the project root, never a checkout. Pass that catalog again on future operations, including sync; paths passed via `--catalog` are relative to the invocation directory. Not every upstream skill is independently audited. A selected subtree with its own license or symbolic links requires separate review and is rejected.
 
 ## Security Model & Dependencies (`skill.deps.json`)
 
@@ -133,7 +184,9 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 **Security boundary:** Commands run as argv arrays without shell string interpolation, and `postInstall` entrypoints are limited to `{python}`, `python`, `pip`, `npm`, `npx`, and `git`. Note that **`pip`, `npm`, `npx`, and `git` can still execute arbitrary package or postinstall code** — the executable list is only a structural guardrail. Your actual protection is:
 1. Inspecting the printed command plan before confirming (`--dry-run` / interactive prompt),
 2. Reviewing `update --dry-run` diffs on `SKILL.md` and `skill.deps.json`, and
-3. Pinning audited commits via `"commit"` in `catalog/skills.json` (enforced by `check --strict` in CI) or `--commit <sha>`.
+3. Pinning audited commits via `"commit"` in `catalog/skills.json` (strict validation requires a full 40- or 64-character Git object ID) or `--commit <sha>`. Schema validation does not establish authorship or check remote availability.
+
+`doctor` does not run skill-supplied commands by default. `doctor --deep` previews active checks and `doctor --deep --yes` runs them. Treat checks as executable code. The manager is not a sandbox. The lock covers skill Git revisions only, not third-party dependency versions.
 
 ---
 
@@ -141,16 +194,23 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 
 | Command | Description |
 | --- | --- |
+| `commands --agent kilo\|claude --scope project\|global` | Register `/skill-manager-init` and `/skill-manager-update` |
+| `self-update [--dry-run]` | Preview a manager fast-forward; apply only with `--expect-commit FULL_SHA --yes` |
+| `vibe verify\|install\|status\|run` | Verify the pinned release, preview setup, inspect a receipt, or launch the governed runtime |
+| `borghei search\|select` | Search the opt-in registry or preview one local catalog entry |
 | `status [--json]` | Show `AGENTS.md` Tier 1, Tier 2, Claude `@AGENTS.md` bridge & project skills |
 | `init` | Set up `AGENTS.md` tiers (`--controller`, `--workflow`, `--no-workflow`, `--claude-bridge`, `--decline`, `--remove [--all]`, `--yes`, `--skill <name>`) |
 | `workflow install\|remove\|decline\|status` | Manage the built-in `WORKING PROTOCOL` tier in `AGENTS.md` |
 | `list [--json]` / `search <query> [--json]` | Browse or search `catalog/skills.json` |
 | `info <name>` | Print full catalog JSON entry |
-| `install <name>` | Clone skill & run dependency flow (`--commit <sha>`, `--no-deps`, `--yes`, `--force`) |
-| `add <name>` / `sync` | Pin skill in `skills.project.json` / sync all project-pinned skills |
+| `install <name>` | Clone a verified skill and preview dependencies (`--commit <sha>`, `--no-deps`, `--yes`, `--force`). Only the `deps` command installs packages. |
+| `add <name>` / `lock` / `sync` | Record project intent, generate the revision lock, preview or sync (`--plan`, `--frozen`) |
+| `outdated` / `rollback <name>` | Compare available revisions or restore the previous managed revision |
+| `scan` / `recommend` / `explain` / `conflicts` | Inspect installed skills, select and explain candidates, report conflicts |
+| `archive [--keep 25]` | Preview moving whole older `## YYYY-MM-DD` sections of `.agent-docs/CHANGE.md` to `.agent-docs/archive/` by date. Only `--yes` applies; unrecognized formats are not automatically migrated. |
 | `update [name] [--all]` | Fetch, show `SKILL.md`/`skill.deps.json` diff, and update (`--dry-run`, `--commit`, `--unpin`, `--yes`) |
 | `deps [name] [--project]` | Preview (`--dry-run`), install, or repair `skill.deps.json` dependencies |
-| `doctor [name] [--project] [--json]` | Verify binaries, venv, packages, and post-install checks (exit 1 on issues) |
+| `doctor [name] [--project] [--json]` | Passive checks by default; preview active checks with `--deep` (exit 1 on issues) |
 | `installed [--json]` / `remove <name>` | List or remove installed skills |
 | `check [--strict]` | Validate catalog schema, required commit pins, templates, and target paths |
 
@@ -161,6 +221,14 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 | Skill | Category | Summary |
 | --- | --- | --- |
 | **[astra-html-design](https://github.com/Foxdim/astra-html-design-skill)** | `frontend` | Design guide for responsive, accessible HTML, CSS & JS interfaces |
+| [seo](https://github.com/Bhanunamikaze/Agentic-SEO-Skill/blob/445c46c268d947fac25c4b57d38aaf723129fe62/LICENSE) | `seo` | MIT; site and repository audits |
+| [docmd-skills, docmd-writer, docmd-dev](https://github.com/docmd-io/docmd/blob/db3a8432183f3e1c1677247e39810ed71a7a7995/packages/skills/LICENSE) | `documentation` | MIT; site configuration, writing and framework development |
+| [n8n-architect](https://github.com/EtienneLescot/n8n-as-code/blob/1bf5880d8d70e40af5c8b743e2daabf608e0a276/LICENSE) | `automation` | MIT for n8n-as-code, not the n8n platform. Review all `npx` and `update-ai` operations separately. |
+| [CloudAI-X Three.js skills](https://github.com/cloudai-x/threejs-skills/tree/208aaaf983468db1eb9d110ad3cb53afbd0039eb/skills) | `3d-graphics` | [MIT](https://github.com/cloudai-x/threejs-skills/blob/208aaaf983468db1eb9d110ad3cb53afbd0039eb/LICENSE); 18 individually installable guides targeting Three.js r188, including React Three Fiber, WebXR, physics and spatial audio. |
+
+Use `search threejs` to list the collection, `recommend "Three.js Rapier physics"` to select a guide, or `add threejs-physics --no-deps` to install only that guide in your project. This does not install Three.js, Rapier or any npm packages. Existing manual skill directories are not adopted or overwritten.
+
+Use `info NAME` then `add NAME --no-deps` on demand. No package or upstream setup runs as part of a Git skill install. The new Git sources pin `licenseSha256` for the root `LICENSE`. A mismatch blocks the checkout. For monorepos `install.subdir` is part of the lock and manifest. Git history is retained locally, but only the selected subtree and root license are materialized. The projected index intentionally differs from upstream HEAD; manage it through the CLI rather than resetting it with Git.
 
 *(Tier 2 `WORKING PROTOCOL` lives directly in [`templates/agent-workflow.md`](templates/agent-workflow.md).)*
 
@@ -168,7 +236,7 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 
 We welcome high-signal skills! You can either open a **[Skill Proposal Issue](../../issues/new?template=skill-proposal.yml)** or submit a PR:
 
-1. Ensure the skill repository has a root `SKILL.md` (and optional `skill.deps.json`).
+1. Ensure the skill has a root `SKILL.md` (and optional `skill.deps.json`) or specify `install.subdir` and a reviewed root `license` and `licenseSha256` for a monorepo.
 2. Add an entry to [`catalog/skills.json`](catalog/skills.json) following [`catalog/_template.json`](catalog/_template.json) with an audited `"commit"` SHA (`check --strict` requires a pinned commit SHA for every catalog entry).
 3. Run validation and smoke tests locally (also enforced by GitHub Actions CI):
    ```bash

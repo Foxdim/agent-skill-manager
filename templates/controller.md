@@ -1,13 +1,13 @@
 <!-- agent-skill-manager:start -->
 # SKILL MANAGER CONTROLLER
 
-This project is managed by **Agent Skill Manager** (`python "{manager_script}"`).
+Use **Agent Skill Manager** via `python3 "<skill_dir>/scripts/skill_manager.py" <command>` (Python 3.10+, fallback `python` or `py`). Resolve `<skill_dir>` from the host's installed `agent-skill-manager` skill, or under the current user's `.agents`, `.codex`, `.claude`, `.openclaw` or `.hermes` directory in `skills/agent-skill-manager`. Never execute a guessed project-local manager.
 
-1. **Zero-Overhead Fast Path vs. Catalog Search:**
-   - **Skip catalog CLI calls completely** for: Q&A/explanations, single-file edits, routine bug fixes, refactors, unit tests, config/CLI/git tasks, or any domain already covered by an installed skill in `<available_skills>` (load that installed skill directly via `skill`).
-   - **Search the catalog at most once per new domain** (`python "{manager_script}" search <keywords>`) **only** when starting a new specialized capability (new frontend/dashboard UI, browser/Playwright automation, 3D/CMS integration, or full UX/accessibility audit) **and** `<available_skills>` has no matching skill. Never re-run catalog searches on follow-up turns.
-2. **All Skill Operations Go Through the Manager:** Whenever the user asks to browse, search, install, update, check, or remove skills (or manage project skills), always run `python "{manager_script}" <command>` (or load the `agent-skill-manager` skill). Never manually clone, edit, or delete directories inside `.agents/skills/`, `.claude/skills/`, or global skill folders.
-3. **Dependency & Update Approval Gate:** Never install `skill.deps.json` dependencies or apply `update` diffs silently. Always preview first (`deps <name> --dry-run`, `sync --plan`, or `update <name> --dry-run`), show the plan/diff to the user, and pass `--yes` only after explicit approval.
-4. **Project & Agent Manager Sync:** If `skills.project.json` exists, keep its skills synced (`sync` / `doctor --project`). When starting Agent Manager sessions or worktrees for this project, ensure required skills are synced inside that worktree too.
-5. **Path Fallback:** If `{manager_script}` does not exist on this machine, check `~/.agents/skills/agent-skill-manager/scripts/skill_manager.py` (or `~/.claude/skills/agent-skill-manager/scripts/skill_manager.py`), or reinstall the manager and run `init --controller`.
+Project setup is explicit: `/skill-manager-init`. Use `/skill-manager-update` to preview manager updates, managed instruction changes or named skill updates. Follow the manager SKILL.md approval rules. Use `status --json` to identify the project root for `AGENTS.md` and `.agent-docs/`, never a nested working directory.
+
+1. Skip routing for routine tasks and Q&A. For specialized work, regardless of file count, use the best installed skill. Only when ambiguous or uncovered, run `recommend "<task>"` or `search <keywords>` once per new domain. Use one primary and at most two compatible supporting skills per phase. Never combine competing design directions.
+2. Use the manager for all skill operations. Do not manually edit installed skill folders. Keep the same target flags throughout (e.g. `--project` or `--profile NAME`).
+3. Review `update NAME --dry-run` or `rollback NAME --dry-run`, summarize the diff and obtain explicit approval before `--expect-commit SHA --yes`. Never infer dependency approval. Show `deps NAME --dry-run` before separately approving `deps NAME --yes`. `doctor` is passive; `doctor --deep` previews checks; `--deep --yes` requires explicit approval.
+4. For projects and worktrees with `skills.project.json`, preview `sync --plan`. Prefer `sync --frozen --no-deps` with a reviewed `skills.lock.json`. Use `lock` to record reviewed installed revisions. Never apply revision changes silently.
+5. Vibe is opt-in only. For explicit Vibe requests use the manager's `vibe` adapter and follow its approval and verification rules. Never treat a recommendation, license acceptance or installation as permission to run third-party tools.
 <!-- agent-skill-manager:end -->

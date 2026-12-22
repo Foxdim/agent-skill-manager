@@ -1,0 +1,1 @@
+"""Agent Skill Manager support package (core constants, project state, onboarding)."""
