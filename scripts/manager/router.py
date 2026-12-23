@@ -14,6 +14,7 @@ DOMAINS = {
     "testing": "test pytest jest unittest vitest",
     "design-review": "critique audit accessibility erisilebilirlik a11y",
     "3d-graphics": "threejs webgl webgpu shader shaders glsl gltf glb blender 3d webxr r3f drei rapier tsl gltfloader orbitcontrols buffergeometry shadermaterial meshstandardmaterial gltfexporter css2drenderer css3drenderer effectcomposer",
+    "game-development": "game games gameplay playtest hud arcade vfx oyun oyunu oyuna oyunda oyununa oyununda oyunumu oyunun oyununun oynanis",
     "automation": "playwright selenium scraping otomasyon automation",
     "cms": "wordpress elementor cms",
     "seo": "seo hreflang sitemap",
@@ -111,21 +112,39 @@ def score(record, query, routing):
     evidence = []
     terms = words(query)
     domains = cues(terms, DOMAINS) | terms
-    # Generic terms like "React", "audio" or "performance" alone are not 3D tasks.
-    if ("threejs" in record["frameworks"] and "3d-graphics" not in domains
-            and "threejs" not in routing.get("frameworks", [])):
-        return {"name": record["name"], "role": record["role"], "installed": record["installed"],
-                "score": 0, "reasons": ["no 3D context"]}
+    explicit = record["name"] in normalize(query).split()
+    is_3d = "3d-graphics" in domains or "threejs" in routing.get("frameworks", [])
+    # Do not route generic UI, audio or testing requests to game specialists.
+    if not explicit:
+        if "threejs" in record["frameworks"] and not is_3d:
+            evidence.append("no 3D context")
+        if "game-development" in record["domains"] and "game-development" not in domains:
+            evidence.append("no game context")
+        if evidence:
+            return {"name": record["name"], "role": record["role"], "installed": record["installed"],
+                    "score": 0, "reasons": evidence}
     value = 0
+    if "3d-assets" in record["domains"]:
+        # Finding a ready-made asset is different from loading or generating one.
+        asset = terms & {"model", "models", "modeli", "glb", "gltf", "asset", "assets", "varlik", "paketi", "pack", "packs"}
+        discovery = terms & {"cc0", "indir", "bul", "ara", "download", "free", "ucretsiz", "hazir", "find", "search"}
+        pack = terms & {"pack", "packs", "paketi"} and terms & {"asset", "assets", "game", "oyun"}
+        context = is_3d or terms & {"unity", "godot", "cc0"} or "game-development" in domains
+        if "3dassets" in terms or (context and (pack or (asset and discovery))):
+            evidence.append("3D asset discovery")
+            value += 20
+        elif not explicit:
+            return {"name": record["name"], "role": record["role"], "installed": record["installed"],
+                    "score": 0, "reasons": ["no asset discovery request"]}
     for key, tokens, weight in (("keywords", terms, 4), ("frameworks", terms, 5), ("domains", domains, 3)):
         matches = {normalize(t) for t in record[key]} & tokens
         if matches:
             evidence.append(f"{key}: {', '.join(sorted(matches))}")
             value += len(matches) * weight
-    if record["name"] in normalize(query).split():
+    if explicit:
         evidence.append("explicit skill name")
         value += 50
-    elif words(record["name"]) & terms:
+    elif words(record["name"]) & terms - {"3d"}:
         evidence.append("name overlap")
         value += 3
     overlap = words(record["summary"]) & terms - {"make", "with", "this", "build", "create", "design", "bir", "icin"}

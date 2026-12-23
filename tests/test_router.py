@@ -137,7 +137,7 @@ class RouterCLITests(unittest.TestCase):
 
     def test_threejs_catalog_routes_only_in_3d_context(self):
         self.catalog = REPO_ROOT / "catalog/skills.json"
-        entries = json.loads(self.run_cli("search", "threejs", "--json").stdout)
+        entries = json.loads(self.run_cli("search", "cloudai-x/threejs-skills", "--json").stdout)
         self.assertEqual(len(entries), 18)
         self.assertEqual(len({s["commit"] for s in entries}), 1)
         for skill in entries:
@@ -154,6 +154,47 @@ class RouterCLITests(unittest.TestCase):
             res = self.run_cli("recommend", query, "--json", "--path", str(self.skills))
             primary = json.loads(res.stdout)["primary"]
             self.assertFalse(primary and primary["name"].startswith("threejs-"), query)
+
+    def test_game_and_asset_catalog_routing(self):
+        self.catalog = REPO_ROOT / "catalog/skills.json"
+        games = json.loads(self.run_cli("search", "threejs-game-skills", "--json").stdout)
+        self.assertEqual(len(games), 10)
+        self.assertEqual(len({s["commit"] for s in games}), 1)
+        for skill in games:
+            self.assertEqual(skill["install"]["subdir"], "skills/" + skill["name"])
+            self.assertEqual(skill["license"], "MIT")
+        asset = json.loads(self.run_cli("info", "3dassets").stdout)
+        self.assertEqual(asset["license"], "CC0-1.0")
+        self.assertNotIn("subdir", asset["install"])
+        cases = {
+            "3D oyun yap": "threejs-game-director",
+            "Three.js ile yarış oyunu yap": "threejs-game-director",
+            "Three.js oyununda skor sistemi": "threejs-gameplay-systems",
+            "Three.js game graphics": "threejs-aaa-graphics-builder",
+            "Three.js VFX portal": "threejs-aaa-vfx-builder",
+            "3D oyun HUD tasarla": "threejs-game-ui-designer",
+            "Three.js game Tripo model": "threejs-3d-generator",
+            "Three.js game Gemini image": "threejs-image-generator",
+            "Three.js game ElevenLabs SFX": "threejs-audio-generator",
+            "3D oyun için müziği üret": "threejs-audio-generator",
+            "Three.js game debug": "threejs-debug-profiler",
+            "Three.js game playtest": "threejs-qa-release",
+            "threejs-qa-release": "threejs-qa-release",
+            "Ücretsiz GLB model bul": "3dassets",
+            "Three.js oyun için ücretsiz GLB model bul": "3dassets",
+            "3D oyun için model bul": "3dassets",
+            "Three.js game asset pack": "3dassets",
+            "3dassets.dev": "3dassets",
+            "Godot CC0 asset pack": "3dassets",
+            "Three.js GLB model yükle": "threejs-loaders",
+            "Three.js FPS optimize": "threejs-performance",
+            "React dashboard UI": "astra-html-design",
+        }
+        for query, name in cases.items():
+            with self.subTest(query=query):
+                res = self.run_cli("recommend", query, "--path", str(self.skills), "--json")
+                self.assertEqual(json.loads(res.stdout)["primary"]["name"], name)
+        self.assertEqual(list(self.skills.iterdir()), [])
 
     def test_recommend_simple_task_avoids_skills(self):
         write_skill(self.skills, "ui-expert", "Design interfaces.")
