@@ -16,32 +16,27 @@ Brain Army helps Kilo, Codex, Claude Code, OpenClaw and Hermes select skills, re
 
 ---
 
-## Quick Start
+## Install or Update
 
-After [installation](#1-installation), open your project in Kilo or Claude Code and run:
+**Run the same command to install or update.** No clone, agent name or project path needed.
 
-```text
-/brain-army init
-```
-
-Use `/brain-army help` for actions, `/brain-army status` to inspect setup, or `/brain-army search threejs` to find skills. `/brain-army update` previews a manager update. Use `/brain-army update instructions` for managed blocks or `/brain-army update NAME` (or `all`) for installed skills. Applying changes requires separate approval. Other hosts can use the Python CLI below.
+**macOS / Linux**
 
 ```bash
-# From this checkout (Python 3.10+ and Git). Use python or py on Windows.
-manager="$PWD/scripts/brain_army.py"
-python3 "$manager" check --strict
-
-# Set project to the existing directory you intend to manage
-project=/absolute/path/to/project
-python3 "$manager" --project-root "$project" init --controller --skill astra-html-design
-python3 "$manager" --project-root "$project" sync --plan
-python3 "$manager" --project-root "$project" sync --no-deps
-
-# Check in skills.project.json and skills.lock.json, not downloaded checkouts.
-python3 "$manager" --project-root "$project" doctor --project
+curl -fsSL https://raw.githubusercontent.com/Foxdim/brain-army/main/install.py | python3 -I -
 ```
 
-**Upgrading from Agent Skill Manager:** Brain Army 4.0 keeps existing manifests, project locks, instruction markers and the `scripts/skill_manager.py` entry point. New installations use `skills/brain-army`. After upgrading, register `commands` again for each original host and scope, then preview `/brain-army update instructions`. Previously managed slash commands remain aliases. The installer does not delete or move old checkouts. Avoid activating two copies in the same host.
+**Windows PowerShell**
+
+```powershell
+irm https://raw.githubusercontent.com/Foxdim/brain-army/main/install.py | py -I -
+```
+
+Detected agents are already checked. Press **Enter** to accept, or use **Up/Down** and **Space** to change the selection. **Esc** cancels. If nothing is detected, select from the full list. Updates show changes and ask for approval.
+
+Reload your agent and open your project. In **Kilo or Claude Code**, run **`/brain-army init`**. In **Codex, OpenClaw or Hermes**, ask **"Initialize Brain Army in this project."**
+
+These commands run the [installer](install.py) from `main`. Already have a reviewed checkout? Run `./install.sh` or `.\install.ps1` instead.
 
 ---
 
@@ -68,28 +63,18 @@ Custom directories work anywhere with `--path <dir>`.
 
 ---
 
-## 1. Installation
+## 1. Advanced Installation
 
-Use a reviewed revision. The installers clone from the configured remote, not uncommitted local changes. `--init` targets the selected project; dependencies require separate approval. Kilo and Claude bootstrap automatically register `/brain-army` globally. For a reviewed source checkout, `python3 "$manager" commands --agent kilo --scope project --project-root "$project"` registers it only in that project. Global targets are `$XDG_CONFIG_HOME/kilo/command/` (default `~/.config/kilo/command/`) and `~/.claude/commands/`; project targets are `.kilo/command/` and `.claude/commands/`. Prompts embed the chosen manager path: regenerate after moving it. Custom commands without the managed marker are not overwritten. Reload the host to rediscover commands if necessary.
+The installer checks executable names, agent configuration directories and Kilo editor extensions. It installs global skills and registers `/brain-army` for Kilo and Claude Code. It never installs skill dependencies. Without a terminal, it installs detected agents only and stops if none are found or an update needs approval.
 
-**Windows (PowerShell):**
+For automation, `python3 install.py --help` lists overrides. `--yes` accepts detected agents and approves updates. `--agent` is optional and repeatable. `--dest` and `--init` target one agent. `--tag` selects a published revision. The installer refuses dirty checkouts, unexpected origins and non-fast-forward changes. It does not remove old Agent Skill Manager installations.
 
-```powershell
-./install.ps1 -Agent claude -Tag <reviewed-tag>
-```
-
-**macOS / Linux:**
+For the advanced CLI examples below, start in a reviewed checkout:
 
 ```bash
-./install.sh --agent kilo --tag <reviewed-tag>
-```
-
-**Manual Git clone:**
-
-```bash
-git clone --branch <reviewed-tag> https://github.com/Foxdim/brain-army.git ~/.agents/skills/brain-army
-python3 ~/.agents/skills/brain-army/scripts/brain_army.py check --strict
-python3 ~/.agents/skills/brain-army/scripts/brain_army.py commands --agent kilo --scope global
+manager="$PWD/scripts/brain_army.py"
+project=/absolute/path/to/project
+python3 "$manager" check --strict
 ```
 
 ---

@@ -102,7 +102,8 @@ def project_root(explicit=None):
         if not root.is_dir() or root == Path(root.anchor):
             fail("--project-root must be a project directory, not a filesystem root")
         return root
-    here = Path.cwd()
+    # Expand Windows short names before comparing descendants to the root.
+    here = Path.cwd().resolve()
     candidates = []
     for path in (here, *here.parents):
         if path == Path.home() or path == path.parent:
