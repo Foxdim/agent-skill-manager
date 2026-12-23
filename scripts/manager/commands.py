@@ -18,10 +18,14 @@ def cmd_commands(args):
     if not directory.is_absolute() or directory.resolve() != directory:
         fail(f"refusing redirected command directory: {directory}")
     changes = {}
-    for name in ("skill-manager-init", "skill-manager-update"):
+    for name in ("brain-army", "skill-manager-init", "skill-manager-update"):
         target = directory / f"{name}.md"
+        # Only refresh legacy aliases where a previous install registered them.
+        legacy = name != "brain-army"
+        if legacy and not target.exists():
+            continue
         template = (TEMPLATES_DIR / "commands" / target.name).read_text(encoding="utf-8")
-        script = REPO_ROOT / "scripts/skill_manager.py"
+        script = REPO_ROOT / "scripts/brain_army.py"
         content = template.replace("{{manager}}", script.as_posix()).replace("{{agent}}", args.agent)
         if target.is_symlink():
             fail(f"refusing redirected command: {target}")
@@ -29,12 +33,14 @@ def cmd_commands(args):
             existing = target.read_text(encoding="utf-8")
             if existing == content:
                 continue
-            if "<!-- managed by agent-skill-manager -->" not in existing:
+            if legacy and "<!-- managed by agent-skill-manager -->" not in existing:
+                continue
+            if not legacy and "<!-- managed by brain-army -->" not in existing:
                 fail(f"preserve custom command before registering: {target}")
         changes[target] = content
     for target, content in changes.items():
         write_text(target, content)
-    print(f"/skill-manager-init and /skill-manager-update: {directory} ({len(changes)} changed)")
+    print(f"/brain-army: {directory} ({len(changes)} changed)")
 
 
 def cmd_self_update(args):

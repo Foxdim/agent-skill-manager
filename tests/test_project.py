@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-CLI = Path(__file__).resolve().parents[1] / "scripts/skill_manager.py"
+CLI = Path(__file__).resolve().parents[1] / "scripts/brain_army.py"
 
 
 class ProjectTests(unittest.TestCase):
@@ -263,11 +263,26 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("-old", self.cli("init", "--refresh", "--dry-run", cwd=nested))
         self.assertEqual(before, self.snapshot())
         self.cli("commands", cwd=nested)
-        command = self.root / ".kilo/command/skill-manager-init.md"
+        command = self.root / ".kilo/command/brain-army.md"
         self.assertIn("--project-root", command.read_text())
         command.write_text("custom command")
         self.cli("commands", cwd=nested, error=True)
         self.assertEqual(command.read_text(), "custom command")
+
+    def test_claude_commands_keep_custom_alias_and_refresh_managed_alias(self):
+        folder = self.root / ".claude/commands"
+        folder.mkdir(parents=True)
+        old = folder / "skill-manager-init.md"
+        old.write_text("<!-- managed by agent-skill-manager -->\nold path")
+        custom = folder / "skill-manager-update.md"
+        custom.write_text("my command")
+        self.cli("commands", "--agent", "claude")
+        self.assertIn(CLI.as_posix(), old.read_text())
+        self.assertEqual(custom.read_text(), "my command")
+        prompt = (folder / "brain-army.md").read_text()
+        self.assertIn("for claude", prompt)
+        self.assertIn("$ARGUMENTS", prompt)
+        self.assertIn("0 changed", self.cli("commands", "--agent", "claude"))
 
     @unittest.skipIf(os.name == "nt", "symlink privileges")
     def test_redirected_memory_is_rejected(self):

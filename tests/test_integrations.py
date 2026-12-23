@@ -85,7 +85,7 @@ print(json.dumps({'session_root': str(root), 'run_id': 'fixture'}))
         nested.mkdir()
         (self.project / "AGENTS.md").touch()
         prompt = "verbatim 'task' with $shell and spaces"
-        command = [sys.executable, str(ROOT / "scripts/skill_manager.py"), "vibe", "run", prompt,
+        command = [sys.executable, str(ROOT / "scripts/brain_army.py"), "vibe", "run", prompt,
                    "--path", str(self.skills), "--yes"]
         output = subprocess.check_output(command, cwd=nested, text=True)
         self.assertIn("launch verified", output)

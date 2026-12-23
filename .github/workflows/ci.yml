@@ -26,7 +26,7 @@ jobs:
         run: python -m compileall -q scripts
 
       - name: Strict catalog & template validation
-        run: python scripts/skill_manager.py check --strict
+        run: python scripts/brain_army.py check --strict
 
       - name: Check install.sh syntax (Linux)
         if: runner.os == 'Linux'

@@ -1,26 +1,34 @@
-# Agent Skill Manager
+# Brain Army
 
 <p align="center">
-  <img src="https://img.shields.io/badge/AGENT-SKILL%20MANAGER-7C5CFC?style=for-the-badge&logo=github&logoColor=white" />
+  <img src="https://img.shields.io/badge/BRAIN-ARMY-7C5CFC?style=for-the-badge&logo=github&logoColor=white" alt="Brain Army" />
   <img src="https://img.shields.io/badge/PYTHON-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" />
   <a href="https://github.com/the-shop/mitnc/blob/main/LICENSE"><img src="https://img.shields.io/badge/LICENSE-MITNC--1.0-red?style=for-the-badge" alt="License: MITNC-1.0" /></a>
 </p>
 
-Skill installer, dependency runner, and two-tier `AGENTS.md` controller for AI coding agents (Kilo, Codex, Claude Code, OpenClaw, Hermes). Python 3 stdlib only.
+**One Agent. An Army of Skills.**
+
+Brain Army helps Kilo, Codex, Claude Code, OpenClaw and Hermes select skills, review updates and share project instructions. Requires Git and Python 3.10+; no third-party Python dependencies.
 
 <p align="center">
-  <a href="https://www.foxdim.com"><strong>FOXDIM</strong></a> · <a href="https://github.com/Foxdim/agent-skill-manager"><strong>GitHub</strong></a>
+  <a href="https://www.foxdim.com"><strong>FOXDIM</strong></a> · <a href="https://github.com/Foxdim/brain-army"><strong>GitHub</strong></a>
 </p>
 
 ---
 
 ## Quick Start
 
-After bootstrap, start with **`/skill-manager-init`** in Kilo or Claude Code. **`/skill-manager-update`** previews a manager update. Use `/skill-manager-update instructions` for managed blocks or `/skill-manager-update NAME` (or `all`) for installed skills. Nothing is applied without a separate approval. Other hosts can use the Python commands below.
+After [installation](#1-installation), open your project in Kilo or Claude Code and run:
+
+```text
+/brain-army init
+```
+
+Use `/brain-army help` for actions, `/brain-army status` to inspect setup, or `/brain-army search threejs` to find skills. `/brain-army update` previews a manager update. Use `/brain-army update instructions` for managed blocks or `/brain-army update NAME` (or `all`) for installed skills. Applying changes requires separate approval. Other hosts can use the Python CLI below.
 
 ```bash
 # From this checkout (Python 3.10+ and Git). Use python or py on Windows.
-manager="$PWD/scripts/skill_manager.py"
+manager="$PWD/scripts/brain_army.py"
 python3 "$manager" check --strict
 
 # Set project to the existing directory you intend to manage
@@ -33,15 +41,15 @@ python3 "$manager" --project-root "$project" sync --no-deps
 python3 "$manager" --project-root "$project" doctor --project
 ```
 
-This page describes the 3.0 source tree. The older pinned 2.1.0 release **does not** include these commands or safety changes. Do not use an unpublished tag. For agent discovery, place the complete reviewed tree, including `scripts/manager/`, in the agent's global `agent-skill-manager` directory.
+**Upgrading from Agent Skill Manager:** Brain Army 4.0 keeps existing manifests, project locks, instruction markers and the `scripts/skill_manager.py` entry point. New installations use `skills/brain-army`. After upgrading, register `commands` again for each original host and scope, then preview `/brain-army update instructions`. Previously managed slash commands remain aliases. The installer does not delete or move old checkouts. Avoid activating two copies in the same host.
 
 ---
 
 ## How It Works
 
-Once installed into your agent's global skill folder, `agent-skill-manager` manages two layers inside a project's `AGENTS.md`:
+Once installed into your agent's global skill folder, `brain-army` manages two layers inside a project's `AGENTS.md`:
 
-1. **Tier 1 — Skill Manager Controller:** Keeps routine questions and edits on the fast path. A specialized task can require a skill even for one file. Prefer installed skills and use the router only for ambiguity or uncovered domains. Selection is guidance to the host agent, not an always-running hook.
+1. **Tier 1 — Brain Army Controller:** Keeps routine questions and edits on the fast path. A specialized task can require a skill even for one file. Prefer installed skills and use the router only for ambiguity or uncovered domains. Selection is guidance to the host agent, not an always-running hook.
 2. **Tier 2 — Working Protocol (`<!-- agent-workflow:start -->`, optional built-in tier):** Adds `.agent-docs/` project memory (`PROJECT.md` & `CHANGE.md`), pattern reuse rules, safety constraints, and build/lint/test verification before replying.
 
 > **Claude Code support:** Claude Code reads `CLAUDE.md` instead of `AGENTS.md`. Running `init --agent claude` (or running `init` in any repo that already has `CLAUDE.md` or `.claude/`) automatically adds `@AGENTS.md` to `CLAUDE.md` so both tiers load in Claude Code.
@@ -62,7 +70,7 @@ Custom directories work anywhere with `--path <dir>`.
 
 ## 1. Installation
 
-Use a reviewed revision. The installers clone from the configured remote, not uncommitted local changes. They require Git and Python 3.10+. `--init` targets the selected project; dependencies require separate approval. Kilo and Claude bootstrap automatically register the two global command prompts. For a reviewed source checkout, `python3 "$manager" commands --agent kilo --scope project --project-root "$project"` registers them only in that project. Global targets are `$XDG_CONFIG_HOME/kilo/command/` (default `~/.config/kilo/command/`) and `~/.claude/commands/`; project targets are `.kilo/command/` and `.claude/commands/`. Prompts embed the chosen manager path: regenerate after moving it. Custom commands without the managed marker are not overwritten. Reload the host to rediscover commands if necessary.
+Use a reviewed revision. The installers clone from the configured remote, not uncommitted local changes. `--init` targets the selected project; dependencies require separate approval. Kilo and Claude bootstrap automatically register `/brain-army` globally. For a reviewed source checkout, `python3 "$manager" commands --agent kilo --scope project --project-root "$project"` registers it only in that project. Global targets are `$XDG_CONFIG_HOME/kilo/command/` (default `~/.config/kilo/command/`) and `~/.claude/commands/`; project targets are `.kilo/command/` and `.claude/commands/`. Prompts embed the chosen manager path: regenerate after moving it. Custom commands without the managed marker are not overwritten. Reload the host to rediscover commands if necessary.
 
 **Windows (PowerShell):**
 
@@ -73,14 +81,15 @@ Use a reviewed revision. The installers clone from the configured remote, not un
 **macOS / Linux:**
 
 ```bash
-./install.sh --agent codex --tag <reviewed-tag>
+./install.sh --agent kilo --tag <reviewed-tag>
 ```
 
 **Manual Git clone:**
 
 ```bash
-git clone --branch <reviewed-tag> https://github.com/Foxdim/agent-skill-manager.git ~/.agents/skills/agent-skill-manager
-python3 ~/.agents/skills/agent-skill-manager/scripts/skill_manager.py check --strict
+git clone --branch <reviewed-tag> https://github.com/Foxdim/brain-army.git ~/.agents/skills/brain-army
+python3 ~/.agents/skills/brain-army/scripts/brain_army.py check --strict
+python3 ~/.agents/skills/brain-army/scripts/brain_army.py commands --agent kilo --scope global
 ```
 
 ---
@@ -110,14 +119,14 @@ python3 "$manager" add astra-html-design --commit <sha> --no-deps
 
 ### Explicit Onboarding
 
-Run `/skill-manager-init` in chat. Starting a conversation does not trigger onboarding:
+Run `/brain-army init` in chat. Starting a conversation does not trigger onboarding:
 
-1. **Step 1 (`AGENTS.md` Controller):** Asks whether to create/update `AGENTS.md` with the **Skill Manager Controller** at the very top (preserving existing rules). Declining saves `{"declined": true}` in `.agents/skill-manager.json` so it does not ask again.
+1. **Step 1 (`AGENTS.md` Controller):** Asks whether to create/update `AGENTS.md` with the **Brain Army Controller** at the very top (preserving existing rules). Declining saves `{"declined": true}` in `.agents/skill-manager.json` so it does not ask again.
 2. **Step 2 (`WORKING PROTOCOL`):** Explains the built-in **Agent Workflow** tier and asks whether to append it to `AGENTS.md`.
 3. **Dependencies (`skill.deps.json`):** When a skill needs a Python `.venv`, `pip`/`npm` packages, or Playwright browsers, the agent prints the plan (`deps <name> --dry-run`) and asks for your approval before running `deps <name> --yes`.
 4. **Agent Manager worktrees:** Commit the instruction and project files for other worktrees to inherit them. Preview `sync --plan` there, then run `sync --frozen --no-deps` against a reviewed lock.
 
-You can also toggle Tier 2 independently (`agent-workflow install` / `agent-workflow remove`) or remove the setup (`agent-skill-manager remove`).
+You can also toggle Tier 2 independently (`agent-workflow install` / `agent-workflow remove`) or remove the setup (`brain-army remove`).
 
 ### Project Roots, Locks and Profiles
 
@@ -140,7 +149,7 @@ python3 "$manager" conflicts
 python3 "$manager" list --catalog /path/to/extra.json
 ```
 
-Routing uses local metadata and never installs or executes a candidate. Each catalog entry may declare `domains`, `intents`, `frameworks`, `priority`, `role` (`primary` or `supporting`), `conflicts`, and `compatibleWith`. Use `--project` with a project `routing` object containing `prefer`, `exclude`, and `frameworks` string lists. `AGENT_SKILL_MANAGER_CATALOG` replaces the default catalog; repeated `--catalog PATH` merges additional trusted local catalogs. Duplicate names are rejected. Catalog sources and untrusted project files must be reviewed before use.
+Routing uses local metadata and never installs or executes a candidate. Each catalog entry may declare `domains`, `intents`, `frameworks`, `priority`, `role` (`primary` or `supporting`), `conflicts`, and `compatibleWith`. Use `--project` with a project `routing` object containing `prefer`, `exclude`, and `frameworks` string lists. `BRAIN_ARMY_CATALOG` (legacy fallback: `AGENT_SKILL_MANAGER_CATALOG`) replaces the default catalog; repeated `--catalog PATH` merges additional trusted local catalogs. Duplicate names are rejected. Catalog sources and untrusted project files must be reviewed before use.
 
 ---
 
@@ -194,7 +203,7 @@ Skills with runtime tools declare them in `skill.deps.json` at their repo root (
 
 | Command | Description |
 | --- | --- |
-| `commands --agent kilo\|claude --scope project\|global` | Register `/skill-manager-init` and `/skill-manager-update` |
+| `commands --agent kilo\|claude --scope project\|global` | Register `/brain-army` for the selected host |
 | `self-update [--dry-run]` | Preview a manager fast-forward; apply only with `--expect-commit FULL_SHA --yes` |
 | `vibe verify\|install\|status\|run` | Verify the pinned release, preview setup, inspect a receipt, or launch the governed runtime |
 | `borghei search\|select` | Search the opt-in registry or preview one local catalog entry |
@@ -246,7 +255,7 @@ We welcome high-signal skills! You can either open a **[Skill Proposal Issue](..
 2. Add an entry to [`catalog/skills.json`](catalog/skills.json) following [`catalog/_template.json`](catalog/_template.json) with an audited `"commit"` SHA (`check --strict` requires a pinned commit SHA for every catalog entry).
 3. Run validation and smoke tests locally (also enforced by GitHub Actions CI):
    ```bash
-   python scripts/skill_manager.py check --strict
+   python scripts/brain_army.py check --strict
    python -m unittest discover -s tests -v
    ```
 

@@ -1,9 +1,9 @@
 <!-- agent-skill-manager:start -->
-# SKILL MANAGER CONTROLLER
+# BRAIN ARMY CONTROLLER
 
-Use **Agent Skill Manager** via `python3 "<skill_dir>/scripts/skill_manager.py" <command>` (Python 3.10+, fallback `python` or `py`). Resolve `<skill_dir>` from the host's installed `agent-skill-manager` skill, or under the current user's `.agents`, `.codex`, `.claude`, `.openclaw` or `.hermes` directory in `skills/agent-skill-manager`. Never execute a guessed project-local manager.
+Use **Brain Army** via `python3 "<skill_dir>/scripts/brain_army.py" <command>` (Python 3.10+, fallback `python` or `py`). Resolve `<skill_dir>` from the host's installed `brain-army` skill, or under the current user's `.agents`, `.codex`, `.claude`, `.openclaw` or `.hermes` directory in `skills/brain-army`. Never execute a guessed project-local manager.
 
-Project setup is explicit: `/skill-manager-init`. Use `/skill-manager-update` to preview manager updates, managed instruction changes or named skill updates. Follow the manager SKILL.md approval rules. Use `status --json` to identify the project root for `AGENTS.md` and `.agent-docs/`, never a nested working directory.
+Project setup is explicit: `/brain-army init`. Use `/brain-army update` to preview manager updates, managed instruction changes or named skill updates. Follow the manager SKILL.md approval rules. Use `status --json` to identify the project root for `AGENTS.md` and `.agent-docs/`, never a nested working directory.
 
 1. Skip routing for routine tasks and Q&A. For specialized work, regardless of file count, use the best installed skill. Only when ambiguous or uncovered, run `recommend "<task>"` or `search <keywords>` once per new domain. Use one primary and at most two compatible supporting skills per phase. Never combine competing design directions.
 2. Use the manager for all skill operations. Do not manually edit installed skill folders. Keep the same target flags throughout (e.g. `--project` or `--profile NAME`).

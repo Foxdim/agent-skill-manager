@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Skill Manager - bootstrap installer (macOS/Linux).
+# Brain Army - bootstrap installer (macOS/Linux).
 #
 # Usage:
 #   ./install.sh                                  # install for Kilo (global)
@@ -9,7 +9,7 @@
 set -euo pipefail
 
 AGENT="kilo"
-REPO="${AGENT_SKILL_MANAGER_REPO:-https://github.com/Foxdim/agent-skill-manager.git}"
+REPO="${BRAIN_ARMY_REPO:-${AGENT_SKILL_MANAGER_REPO:-https://github.com/Foxdim/brain-army.git}}"
 BRANCH="main"
 TAG=""
 DEST=""
@@ -49,10 +49,10 @@ if [[ -z "$DEST" ]]; then
     hermes) SKILLS_ROOT="$HOME/.hermes/skills" ;;
     *) SKILLS_ROOT="$HOME/.agents/skills" ;;
   esac
-  DEST="$SKILLS_ROOT/agent-skill-manager"
+  DEST="$SKILLS_ROOT/brain-army"
 fi
 
-SCRIPT="$DEST/scripts/skill_manager.py"
+SCRIPT="$DEST/scripts/brain_army.py"
 REF="${TAG:-$BRANCH}"
 
 if [[ -d "$DEST/.git" ]]; then
@@ -96,7 +96,7 @@ if [[ "$INIT" -eq 1 ]]; then
 fi
 
 echo ""
-echo "done. manager installed at: $DEST"
+echo "done. Brain Army installed at: $DEST"
 echo "next steps:"
 echo "  $PY \"$SCRIPT\" list"
-echo "  /skill-manager-init (Kilo / Claude Code) or $PY \"$SCRIPT\" init"
+echo "  /brain-army init (Kilo / Claude Code) or $PY \"$SCRIPT\" init"

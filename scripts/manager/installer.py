@@ -305,7 +305,7 @@ def cmd_remove(args):
         if name not in project_names():
             fail(f"{name} is not listed in this project")
     if not entry or not entry.get("repo") or not entry.get("commit"):
-        fail(f"not managed by Agent Skill Manager: {name}")
+        fail(f"not managed by Brain Army: {name}")
     if target.exists():
         check_checkout(target, entry, clean=not args.force)
         if not args.force and run_git(["ls-files", "--others", "--ignored", "--exclude-standard"], target):

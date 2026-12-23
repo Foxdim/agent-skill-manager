@@ -1,4 +1,4 @@
-"""Two-tier AGENTS.md onboarding: Skill Manager Controller + built-in Agent Workflow.
+"""Two-tier AGENTS.md onboarding: Brain Army Controller + built-in Agent Workflow.
 
 Managed blocks are versioned via an ``<!-- asm-version: X -->`` comment right
 after the start marker. ``init --refresh`` replaces only installed managed
@@ -475,12 +475,12 @@ def cmd_init(args):
     else:
         st = project_status(instructions_path)
         if st["controllerInstalled"]:
-            print(f"Skill Manager Controller is already active at the top of {instructions_path}")
+            print(f"Brain Army Controller is already active at the top of {instructions_path}")
             do_controller = True
         else:
             action_verb = "Update existing" if st["instructionsExists"] else "Create"
             if not prompt_yes_no(
-                f"{action_verb} {instructions_path.name} and add Skill Manager Controller at the top?",
+                f"{action_verb} {instructions_path.name} and add Brain Army Controller at the top?",
                 default=True,
             ):
                 save_json_state(SKILL_MANAGER_STATE_REL, {"declined": True})

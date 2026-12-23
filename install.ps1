@@ -1,5 +1,5 @@
 <#
-Agent Skill Manager - bootstrap installer (Windows).
+Brain Army - bootstrap installer (Windows).
 
 Usage:
   # Local install (Kilo, global)
@@ -14,7 +14,7 @@ Usage:
 param(
     [ValidateSet("kilo", "codex", "openclaw", "claude", "hermes")]
     [string]$Agent = "kilo",
-    [string]$Repo = "https://github.com/Foxdim/agent-skill-manager.git",
+    [string]$Repo = "https://github.com/Foxdim/brain-army.git",
     [string]$Branch = "main",
     [string]$Tag = "",
     [string]$Dest = "",
@@ -48,10 +48,10 @@ if (-not $Dest) {
         "hermes"   { Join-Path $HOME ".hermes/skills" }
         default    { Join-Path $HOME ".agents/skills" }
     }
-    $Dest = Join-Path $skillsRoot "agent-skill-manager"
+    $Dest = Join-Path $skillsRoot "brain-army"
 }
 
-$script = Join-Path $Dest "scripts/skill_manager.py"
+$script = Join-Path $Dest "scripts/brain_army.py"
 $ref = if ($Tag) { $Tag } else { $Branch }
 
 if (Test-Path (Join-Path $Dest ".git")) {
@@ -105,7 +105,7 @@ if ($Init) {
 }
 
 Write-Host ""
-Write-Host "done. manager installed at: $Dest"
+Write-Host "done. Brain Army installed at: $Dest"
 Write-Host "next steps:"
 Write-Host "  python `"$script`" list"
-Write-Host "  /skill-manager-init (Kilo / Claude Code) or python `"$script`" init"
+Write-Host "  /brain-army init (Kilo / Claude Code) or python `"$script`" init"

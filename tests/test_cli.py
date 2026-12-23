@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CLI = REPO_ROOT / "scripts" / "skill_manager.py"
+CLI = REPO_ROOT / "scripts" / "brain_army.py"
 
 
 def remove_tree(path):
@@ -300,7 +300,7 @@ class SkillManagerCLITests(unittest.TestCase):
         r_new = self.run_cli("init", "--yes", "--skill", "astra-html-design", cwd=proj)
         self.assertEqual(r_new.returncode, 0, msg=r_new.stderr)
         self.assertTrue((proj / "skills.project.json").exists())
-        self.assertIn("scripts/skill_manager.py", (proj / "AGENTS.md").read_text(encoding="utf-8").replace("\\", "/"))
+        self.assertIn("scripts/brain_army.py", (proj / "AGENTS.md").read_text(encoding="utf-8").replace("\\", "/"))
         st = json.loads(self.run_cli("status", "--json", cwd=proj).stdout)
         self.assertTrue(st["projectFileExists"])
         self.assertEqual(Path(st["projectFile"]).name, "skills.project.json")

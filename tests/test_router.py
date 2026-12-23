@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "scripts"
-CLI = SCRIPTS / "skill_manager.py"
+CLI = SCRIPTS / "brain_army.py"
 
 
 def write_skill(root, name, description="", keywords="", body="# Skill\n"):

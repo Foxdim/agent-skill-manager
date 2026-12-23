@@ -1,4 +1,4 @@
-"""Shared constants and helpers for the Agent Skill Manager package."""
+"""Shared constants and helpers for Brain Army."""
 
 import json
 import os
@@ -10,11 +10,12 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-VERSION = "3.0.0"
+VERSION = "4.0.0"
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 TEMPLATES_DIR = REPO_ROOT / "templates"
 
+# Keep persisted filenames and block markers stable across the v4 rename.
 PROJECT_FILE = "skills.project.json"
 MANIFEST_NAME = ".agent-skill-manager.json"
 DEPS_FILE = "skill.deps.json"

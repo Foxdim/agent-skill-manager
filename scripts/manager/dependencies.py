@@ -303,7 +303,7 @@ def handle_dep_setup(name, target, dep_mode, yes):
     if missing:
         fail(
             f"missing required programs for '{name}': {', '.join(missing)}\n"
-            f"install them first, then run: agent-skill-manager deps {name}"
+            f"install them first, then run: brain-army deps {name}"
         )
     if not yes:
         try:
@@ -553,7 +553,7 @@ def cmd_doctor(args):
         emit_json(results)
     if failures:
         print(
-            f"\n{failures} skill(s) with problems; repair with: agent-skill-manager deps <name>",
+            f"\n{failures} skill(s) with problems; repair with: brain-army deps <name>",
             file=sys.stderr,
         )
         sys.exit(1)

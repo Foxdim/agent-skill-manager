@@ -12,7 +12,7 @@ from .core import (AGENT_TARGETS, COMMIT_RE, REPO_ROOT, TEMPLATES_DIR, emit_json
 
 def read_catalogs(strict=False):
     default = REPO_ROOT / "catalog/skills.json"
-    paths = [Path(os.environ.get("AGENT_SKILL_MANAGER_CATALOG") or default), *core.CATALOGS]
+    paths = [Path(os.environ.get("BRAIN_ARMY_CATALOG") or default), *core.CATALOGS]
     skills = {}
     for path in paths:
         data = read_json(path)
